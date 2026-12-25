@@ -42,6 +42,7 @@ This file defines mandatory rules for AI coding agents working on this repositor
   - Secrets, `.env`, API keys, tokens, certificates (`*.key`, `*.pem`, `*.jks`), or personal local paths (`C:\Users\...`).
   - Build outputs (`build/`, `.gradle/`).
 - Keep clean configuration templates in `server-config/` and keep runtime data strictly inside git-ignored `test-server/`.
+- **Local Test Server Tweaks Only**: When the user asks for changes that are strictly for the local `test-server/` (e.g., adding third-party test plugins like ViaVersion/ViaBackwards, tweaking `test-server/server.properties`, or adjusting local test server settings), apply them **directly inside `test-server/`** ONLY. Do **NOT** create extra download/setup scripts, modify Git-tracked scripts, or push test-server-only plugin setup to GitHub.
 
 ---
 
