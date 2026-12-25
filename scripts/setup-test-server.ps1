@@ -1,18 +1,19 @@
 param(
-    [string]$PaperVersion = "26.3"
+    [string]$PaperVersion = "26.3",
+    [switch]$SkipVia
 )
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $serverDir = Join-Path $root "test-server"
 $pluginsDir = Join-Path $serverDir "plugins"
+$headers = @{ "User-Agent" = "GearhavenTestServerSetup/2.0" }
 
 New-Item -ItemType Directory -Force -Path $pluginsDir | Out-Null
 
 $paperJar = Join-Path $serverDir "paper.jar"
 if (!(Test-Path $paperJar)) {
     Write-Host "Fetching latest STABLE PaperMC $PaperVersion build metadata..." -ForegroundColor Cyan
-    $headers = @{ "User-Agent" = "GearhavenTestServerSetup/2.0" }
     $builds = Invoke-RestMethod "https://fill.papermc.io/v3/projects/paper/versions/$PaperVersion/builds" -Headers $headers
     $latest = $builds[0]
     $downloadUrl = $latest.downloads.'server:default'.url
@@ -22,6 +23,28 @@ if (!(Test-Path $paperJar)) {
     Write-Host "Downloaded $paperJar" -ForegroundColor Green
 } else {
     Write-Host "Paper jar already exists at $paperJar" -ForegroundColor Yellow
+}
+
+if (!$SkipVia) {
+    $viaPlugins = @(
+        @{ Slug = "viaversion"; Prefix = "ViaVersion" },
+        @{ Slug = "viabackwards"; Prefix = "ViaBackwards" }
+    )
+    foreach ($vp in $viaPlugins) {
+        $existing = Get-ChildItem -Path $pluginsDir -Filter "$($vp.Prefix)*.jar" -ErrorAction SilentlyContinue
+        if ($existing) {
+            Write-Host "$($vp.Prefix) already exists: $($existing[0].Name)" -ForegroundColor Yellow
+            continue
+        }
+        Write-Host "Fetching latest $($vp.Prefix) for Paper from Modrinth..." -ForegroundColor Cyan
+        $vers = Invoke-RestMethod "https://api.modrinth.com/v2/project/$($vp.Slug)/version?loaders=%5B%22paper%22%5D" -Headers $headers
+        $latestVer = $vers[0]
+        $file = $latestVer.files | Where-Object { $_.primary } | Select-Object -First 1
+        $dest = Join-Path $pluginsDir $file.filename
+        Write-Host "Downloading $($file.filename) ($($latestVer.version_number))..." -ForegroundColor Cyan
+        curl.exe -sSL -o $dest $file.url
+        Write-Host "Downloaded $dest" -ForegroundColor Green
+    }
 }
 
 $eulaPath = Join-Path $serverDir "eula.txt"
@@ -35,4 +58,4 @@ if (!(Test-Path $propsPath) -and (Test-Path $templateProps)) {
     Copy-Item -Path $templateProps -Destination $propsPath
 }
 
-Write-Host "Test server directory ready at $serverDir (Paper $PaperVersion)" -ForegroundColor Green
+Write-Host "Test server directory ready at $serverDir (Paper $PaperVersion + multi-version ViaVersion/ViaBackwards)" -ForegroundColor Green
