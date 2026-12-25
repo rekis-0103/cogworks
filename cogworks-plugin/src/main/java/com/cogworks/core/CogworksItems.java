@@ -1,0 +1,247 @@
+package com.cogworks.core;
+
+import com.cogworks.kinetic.KineticBlockType;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.components.EquippableComponent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Registry and factory for all Cogworks custom items with 1.21.4+ / 26.4 item_model components.
+ */
+public final class CogworksItems {
+
+    public static final String NAMESPACE = "cogworks";
+
+    public static final String ID_ANDESITE_ALLOY = "andesite_alloy";
+    public static final String ID_WRENCH = "wrench";
+    public static final String ID_ENGINEERS_GOGGLES = "engineers_goggles";
+
+    private final Plugin plugin;
+    private final NamespacedKey itemIdKey;
+    private final Map<String, ItemDefinition> definitions = new LinkedHashMap<>();
+
+    public record ItemDefinition(
+            String id,
+            String displayName,
+            NamedTextColor color,
+            Material baseMaterial,
+            List<String> lore,
+            KineticBlockType blockType,
+            boolean helmetEquippable
+    ) {}
+
+    public CogworksItems(Plugin plugin) {
+        this.plugin = plugin;
+        this.itemIdKey = new NamespacedKey(plugin, "item_id");
+        registerDefaults();
+    }
+
+    private void registerDefaults() {
+        register(new ItemDefinition(
+                ID_ANDESITE_ALLOY, "Andesite Alloy", NamedTextColor.GRAY, Material.IRON_INGOT,
+                List.of("Logam campuran dasar untuk komponen kinetik."), null, false
+        ));
+        register(new ItemDefinition(
+                ID_WRENCH, "Wrench", NamedTextColor.GOLD, Material.BLAZE_ROD,
+                List.of("Klik kanan: Putar sumbu / atur RPM", "Shift + Klik kanan: Bongkar cepat blok Cogworks"), null, false
+        ));
+        register(new ItemDefinition(
+                ID_ENGINEERS_GOGGLES, "Engineer's Goggles", NamedTextColor.GOLD, Material.CARVED_PUMPKIN,
+                List.of("Pakai di slot helm untuk melihat RPM & Stress (SU)"), null, true
+        ));
+
+        registerBlock(KineticBlockType.HAND_CRANK, NamedTextColor.YELLOW, Material.OAK_FENCE,
+                List.of("Generator Manual: 32 RPM | 256 SU", "Klik kanan untuk memutar, Shift+Klik untuk balik arah"));
+        registerBlock(KineticBlockType.WATER_WHEEL, NamedTextColor.AQUA, Material.OAK_LOG,
+                List.of("Generator Air: 8 RPM | 256 SU", "Alirkan air di samping kincir untuk berputar"));
+        registerBlock(KineticBlockType.LARGE_WATER_WHEEL, NamedTextColor.AQUA, Material.DARK_OAK_LOG,
+                List.of("Generator Air Besar: 4 RPM | 512 SU", "Torsi tinggi untuk mesin berbeban berat"));
+        registerBlock(KineticBlockType.CREATIVE_MOTOR, NamedTextColor.LIGHT_PURPLE, Material.PURPLE_CONCRETE,
+                List.of("Generator Creative: 32 RPM (bisa diatur Wrench)", "Kapasitas Stress sangat besar"));
+
+        registerBlock(KineticBlockType.SHAFT, NamedTextColor.WHITE, Material.IRON_BARS,
+                List.of("Transmisi lurus (RPM & arah sama)"));
+        registerBlock(KineticBlockType.COGWHEEL, NamedTextColor.YELLOW, Material.OAK_SLAB,
+                List.of("Roda gigi kecil: membalik arah saat bersisian", "Rasio 2:1 saat diagonal dengan Large Cogwheel"));
+        registerBlock(KineticBlockType.LARGE_COGWHEEL, NamedTextColor.GOLD, Material.DARK_OAK_SLAB,
+                List.of("Roda gigi besar: rasio 2:1 dengan Cogwheel kecil", "Dapat mengganti sumbu 90° sesama Large Cogwheel"));
+        registerBlock(KineticBlockType.GEARBOX, NamedTextColor.GRAY, Material.OAK_PLANKS,
+                List.of("Membelokkan rotasi 90° secara horizontal (4 arah)"));
+        registerBlock(KineticBlockType.VERTICAL_GEARBOX, NamedTextColor.GRAY, Material.SPRUCE_PLANKS,
+                List.of("Membelokkan rotasi 90° secara vertikal"));
+        registerBlock(KineticBlockType.CLUTCH, NamedTextColor.RED, Material.REDSTONE_LAMP,
+                List.of("Memutus transmisi rotasi saat diberi sinyal Redstone"));
+        registerBlock(KineticBlockType.GEARSHIFT, NamedTextColor.RED, Material.OBSERVER,
+                List.of("Membalik arah rotasi saat diberi sinyal Redstone"));
+        registerBlock(KineticBlockType.MILLSTONE, NamedTextColor.WHITE, Material.SMOOTH_STONE,
+                List.of("Mesin Penggiling: Beban 4 SU/RPM", "Klik kanan dengan Wheat/Cobblestone/Gravel/Bone saat berputar"));
+    }
+
+    private void registerBlock(KineticBlockType type, NamedTextColor color, Material baseMaterial, List<String> lore) {
+        register(new ItemDefinition(type.id(), type.displayName(), color, baseMaterial, lore, type, false));
+    }
+
+    private void register(ItemDefinition def) {
+        definitions.put(def.id(), def);
+    }
+
+    public Set<String> allIds() {
+        return definitions.keySet();
+    }
+
+    public ItemDefinition getDefinition(String id) {
+        return id == null ? null : definitions.get(id.toLowerCase());
+    }
+
+    public ItemStack createItem(String id, int amount) {
+        ItemDefinition def = getDefinition(id);
+        if (def == null) {
+            return null;
+        }
+        ItemStack stack = new ItemStack(def.baseMaterial(), Math.max(1, amount));
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(Component.text(def.displayName(), def.color()).decoration(TextDecoration.ITALIC, false));
+        meta.lore(def.lore().stream()
+                .map(line -> Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false))
+                .toList());
+
+        meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, def.id());
+        // Modern Minecraft 1.21.4+ / 26.4 direct item_model component
+        meta.setItemModel(new NamespacedKey(NAMESPACE, def.id()));
+
+        if (def.helmetEquippable()) {
+            EquippableComponent equippable = meta.getEquippable();
+            equippable.setSlot(EquipmentSlot.HEAD);
+            equippable.setSwappable(true);
+            meta.setEquippable(equippable);
+        }
+
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    public ItemStack createBlockItem(KineticBlockType type, int amount) {
+        return createItem(type.id(), amount);
+    }
+
+    public String getItemId(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+            return null;
+        }
+        return stack.getItemMeta().getPersistentDataContainer().get(itemIdKey, PersistentDataType.STRING);
+    }
+
+    public KineticBlockType getKineticBlockType(ItemStack stack) {
+        String id = getItemId(stack);
+        if (id == null) {
+            return null;
+        }
+        ItemDefinition def = definitions.get(id);
+        return def != null ? def.blockType() : null;
+    }
+
+    public boolean isWrench(ItemStack stack) {
+        return ID_WRENCH.equals(getItemId(stack));
+    }
+
+    public boolean isGoggles(ItemStack stack) {
+        return ID_ENGINEERS_GOGGLES.equals(getItemId(stack));
+    }
+
+    /**
+     * Registers survival crafting recipes for Phase 1 components.
+     */
+    public void registerCraftingRecipes() {
+        // Andesite Alloy: 2 Andesite + 2 Iron Nuggets
+        ShapedRecipe alloy = new ShapedRecipe(new NamespacedKey(plugin, "recipe_andesite_alloy"), createItem(ID_ANDESITE_ALLOY, 2));
+        alloy.shape("AN", "NA");
+        alloy.setIngredient('A', Material.ANDESITE);
+        alloy.setIngredient('N', Material.IRON_NUGGET);
+        addRecipeSafe(alloy);
+
+        // Shaft: 2 Andesite Alloy vertically -> 8 Shafts
+        ShapedRecipe shaft = new ShapedRecipe(new NamespacedKey(plugin, "recipe_shaft"), createBlockItem(KineticBlockType.SHAFT, 8));
+        shaft.shape("A", "A");
+        shaft.setIngredient('A', Material.ANDESITE);
+        addRecipeSafe(shaft);
+
+        // Cogwheel
+        ShapedRecipe cog = new ShapedRecipe(new NamespacedKey(plugin, "recipe_cogwheel"), createBlockItem(KineticBlockType.COGWHEEL, 4));
+        cog.shape(" P ", "PAP", " P ");
+        cog.setIngredient('P', Material.OAK_PLANKS);
+        cog.setIngredient('A', Material.ANDESITE);
+        addRecipeSafe(cog);
+
+        // Large Cogwheel
+        ShapedRecipe largeCog = new ShapedRecipe(new NamespacedKey(plugin, "recipe_large_cogwheel"), createBlockItem(KineticBlockType.LARGE_COGWHEEL, 2));
+        largeCog.shape("PPP", "PAP", "PPP");
+        largeCog.setIngredient('P', Material.OAK_PLANKS);
+        largeCog.setIngredient('A', Material.ANDESITE);
+        addRecipeSafe(largeCog);
+
+        // Water Wheel
+        ShapedRecipe waterWheel = new ShapedRecipe(new NamespacedKey(plugin, "recipe_water_wheel"), createBlockItem(KineticBlockType.WATER_WHEEL, 1));
+        waterWheel.shape("SSS", "SAS", "SSS");
+        waterWheel.setIngredient('S', Material.OAK_SLAB);
+        waterWheel.setIngredient('A', Material.ANDESITE);
+        addRecipeSafe(waterWheel);
+
+        // Hand Crank
+        ShapedRecipe crank = new ShapedRecipe(new NamespacedKey(plugin, "recipe_hand_crank"), createBlockItem(KineticBlockType.HAND_CRANK, 1));
+        crank.shape("PPP", "  A");
+        crank.setIngredient('P', Material.OAK_PLANKS);
+        crank.setIngredient('A', Material.ANDESITE);
+        addRecipeSafe(crank);
+
+        // Wrench
+        ShapedRecipe wrench = new ShapedRecipe(new NamespacedKey(plugin, "recipe_wrench"), createItem(ID_WRENCH, 1));
+        wrench.shape("GG", "GA", " S");
+        wrench.setIngredient('G', Material.GOLD_INGOT);
+        wrench.setIngredient('A', Material.ANDESITE);
+        wrench.setIngredient('S', Material.STICK);
+        addRecipeSafe(wrench);
+
+        // Engineer's Goggles
+        ShapedRecipe goggles = new ShapedRecipe(new NamespacedKey(plugin, "recipe_goggles"), createItem(ID_ENGINEERS_GOGGLES, 1));
+        goggles.shape(" S ", "GPG");
+        goggles.setIngredient('S', Material.STRING);
+        goggles.setIngredient('G', Material.GLASS);
+        goggles.setIngredient('P', Material.GOLD_INGOT);
+        addRecipeSafe(goggles);
+
+        // Gearbox
+        ShapedRecipe gearbox = new ShapedRecipe(new NamespacedKey(plugin, "recipe_gearbox"), createBlockItem(KineticBlockType.GEARBOX, 1));
+        gearbox.shape(" P ", "PAP", " P ");
+        gearbox.setIngredient('P', Material.STRIPPED_OAK_LOG);
+        gearbox.setIngredient('A', Material.IRON_INGOT);
+        addRecipeSafe(gearbox);
+
+        // Millstone
+        ShapedRecipe millstone = new ShapedRecipe(new NamespacedKey(plugin, "recipe_millstone"), createBlockItem(KineticBlockType.MILLSTONE, 1));
+        millstone.shape(" P ", " C ", " S ");
+        millstone.setIngredient('P', Material.OAK_PLANKS);
+        millstone.setIngredient('C', Material.ANDESITE);
+        millstone.setIngredient('S', Material.SMOOTH_STONE);
+        addRecipeSafe(millstone);
+    }
+
+    private void addRecipeSafe(ShapedRecipe recipe) {
+        Bukkit.removeRecipe(recipe.getKey());
+        Bukkit.addRecipe(recipe);
+    }
+}
