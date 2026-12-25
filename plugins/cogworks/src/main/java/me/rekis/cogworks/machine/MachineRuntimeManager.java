@@ -8,6 +8,7 @@ import me.rekis.cogworks.kinetic.KineticNetworkSolver;
 import me.rekis.cogworks.kinetic.KineticNode;
 import me.rekis.cogworks.kinetic.NetworkStatus;
 import me.rekis.cogworks.kinetic.Rational;
+import me.rekis.cogworks.kinetic.WaterFlowTorque;
 import me.rekis.cogworks.persistence.MachineInventoryRecord;
 import me.rekis.cogworks.persistence.MachineRecord;
 import me.rekis.cogworks.persistence.MachineRepository;
@@ -26,6 +27,9 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Levelled;
+import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
@@ -186,7 +190,7 @@ public final class MachineRuntimeManager {
 
             Block block = world.getBlockAt(rec.pos().x(), rec.pos().y(), rec.pos().z());
             if (block.getType() != Material.BARRIER) {
-                block.setType(Material.BARRIER, false);
+                placePhysicalBlockPreservingWater(block);
             }
             updateSingleEnvironmentSensor(world, node);
             renderer.spawnOrUpdateVisual(world, node, depots.get(rec.pos()));
@@ -230,7 +234,7 @@ public final class MachineRuntimeManager {
         }
 
         Block block = world.getBlockAt(pos.x(), pos.y(), pos.z());
-        block.setType(Material.BARRIER, false);
+        placePhysicalBlockPreservingWater(block);
 
         KineticNode node = new KineticNode(pos, type, axis, ownerUuid, null);
         node.setRedstonePowered(isRedstonePowered(block));
@@ -265,9 +269,7 @@ public final class MachineRuntimeManager {
 
         renderer.removeVisual(world, pos);
         Block block = world.getBlockAt(pos.x(), pos.y(), pos.z());
-        if (block.getType() == Material.BARRIER) {
-            block.setType(Material.AIR, false);
-        }
+        restorePhysicalBlockPreservingWater(block);
 
         repository.delete(world.getUID(), pos);
         if (actorUuid != null) {
@@ -692,9 +694,17 @@ public final class MachineRuntimeManager {
     private boolean updateSingleEnvironmentSensor(World world, KineticNode node) {
         boolean changed = false;
         if (node.type() == KineticBlockType.WATER_WHEEL || node.type() == KineticBlockType.LARGE_WATER_WHEEL) {
-            boolean hasWater = hasAdjacentWaterPerpendicularToAxis(world, node.pos(), node.axis());
-            if (hasWater != node.isGeneratorActive()) {
-                node.setGeneratorActive(hasWater);
+            int flowDir = computeWaterWheelDirection(world, node.pos(), node.axis());
+            boolean active = (flowDir != 0);
+            Rational targetRpm = (flowDir < 0)
+                    ? node.type().defaultBaseRpm().negate()
+                    : node.type().defaultBaseRpm();
+            if (active != node.isGeneratorActive()) {
+                node.setGeneratorActive(active);
+                changed = true;
+            }
+            if (active && !targetRpm.equals(node.configuredRpm())) {
+                node.setConfiguredRpm(targetRpm);
                 changed = true;
             }
         } else if (node.type() == KineticBlockType.CLUTCH || node.type() == KineticBlockType.GEARSHIFT) {
@@ -708,19 +718,104 @@ public final class MachineRuntimeManager {
         return changed;
     }
 
-    private boolean hasAdjacentWaterPerpendicularToAxis(World world, BlockPos pos, Axis3D axis) {
+    private int computeWaterWheelDirection(World world, BlockPos pos, Axis3D axis) {
+        List<WaterFlowTorque.FlowSample> samples = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
                     if (axis.component(dx, dy, dz) != 0) continue;
-                    if (world.getBlockAt(pos.x() + dx, pos.y() + dy, pos.z() + dz).getType() == Material.WATER) {
-                        return true;
-                    }
+
+                    Block waterBlock = world.getBlockAt(pos.x() + dx, pos.y() + dy, pos.z() + dz);
+                    if (!isWaterPresent(waterBlock)) continue;
+
+                    double[] flow = estimateWaterFlowVector(waterBlock);
+                    samples.add(new WaterFlowTorque.FlowSample(dx, dy, dz, flow[0], flow[1], flow[2]));
                 }
             }
         }
-        return false;
+        return WaterFlowTorque.computeWheelDirection(axis, samples);
+    }
+
+    private static double[] estimateWaterFlowVector(Block waterBlock) {
+        double fx = 0.0;
+        double fy = 0.0;
+        double fz = 0.0;
+
+        int myHeight = effectiveWaterHeight(waterBlock);
+        boolean falling = isFallingWater(waterBlock);
+        if (falling) {
+            fy -= 1.0;
+        } else if (isWaterPresent(waterBlock.getRelative(BlockFace.UP)) && waterBlock.getRelative(BlockFace.DOWN).isPassable()) {
+            fy -= 1.0;
+        }
+
+        int[][] horiz = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] dir : horiz) {
+            Block neighbor = waterBlock.getRelative(dir[0], 0, dir[1]);
+            if (isWaterPresent(neighbor)) {
+                int nHeight = effectiveWaterHeight(neighbor);
+                int diff = myHeight - nHeight;
+                if (diff != 0) {
+                    fx += dir[0] * Math.signum(diff);
+                    fz += dir[1] * Math.signum(diff);
+                }
+            } else if (neighbor.isPassable() && myHeight > 0) {
+                // Water at an open drop flows slightly outward toward the drop
+                fx += dir[0] * 0.5;
+                fz += dir[1] * 0.5;
+            }
+        }
+
+        return new double[]{fx, fy, fz};
+    }
+
+    private static boolean isWaterPresent(Block block) {
+        if (block.getType() == Material.WATER) return true;
+        BlockData data = block.getBlockData();
+        return (data instanceof Waterlogged wl) && wl.isWaterlogged();
+    }
+
+    private static boolean isFallingWater(Block block) {
+        if (block.getType() != Material.WATER) return false;
+        BlockData data = block.getBlockData();
+        return (data instanceof Levelled lvl) && lvl.getLevel() >= 8;
+    }
+
+    private static int effectiveWaterHeight(Block block) {
+        if (block.getType() == Material.WATER && block.getBlockData() instanceof Levelled lvl) {
+            int level = lvl.getLevel();
+            if (level == 0 || level >= 8) return 8;
+            return Math.max(1, 8 - level);
+        }
+        BlockData data = block.getBlockData();
+        if (data instanceof Waterlogged wl && wl.isWaterlogged()) {
+            return 8;
+        }
+        return 0;
+    }
+
+    private static void placePhysicalBlockPreservingWater(Block block) {
+        boolean wasWaterSource = (block.getType() == Material.WATER
+                && block.getBlockData() instanceof Levelled lvl
+                && lvl.getLevel() == 0)
+                || (block.getBlockData() instanceof Waterlogged existingWl && existingWl.isWaterlogged());
+
+        block.setType(Material.BARRIER, true);
+        if (wasWaterSource && block.getBlockData() instanceof Waterlogged wl) {
+            wl.setWaterlogged(true);
+            block.setBlockData(wl, true);
+        }
+    }
+
+    private static void restorePhysicalBlockPreservingWater(Block block) {
+        if (block.getType() != Material.BARRIER) return;
+        boolean wasWaterlogged = (block.getBlockData() instanceof Waterlogged wl && wl.isWaterlogged());
+        if (wasWaterlogged) {
+            block.setType(Material.WATER, true);
+        } else {
+            block.setType(Material.AIR, true);
+        }
     }
 
     private static boolean isRedstonePowered(Block block) {
