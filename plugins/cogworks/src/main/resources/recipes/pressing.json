@@ -1,0 +1,7 @@
+{
+  "recipes": [
+    { "input": "minecraft:iron_ingot", "output": "cogworks:iron_sheet", "count": 1, "ticks": 20 },
+    { "input": "minecraft:copper_ingot", "output": "cogworks:copper_sheet", "count": 1, "ticks": 20 },
+    { "input": "minecraft:gold_ingot", "output": "cogworks:gold_sheet", "count": 1, "ticks": 20 }
+  ]
+}
