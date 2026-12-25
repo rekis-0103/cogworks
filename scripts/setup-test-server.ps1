@@ -1,6 +1,5 @@
 param(
     [string]$PaperVersion = "26.3",
-    [switch]$SkipVia,
     [switch]$ResetWorld
 )
 
@@ -50,28 +49,6 @@ if (!(Test-Path $paperJar)) {
 
 Set-Content -Path $versionMarker -Value $PaperVersion -Encoding ASCII
 
-if (!$SkipVia) {
-    $viaPlugins = @(
-        @{ Slug = "viaversion"; Prefix = "ViaVersion" },
-        @{ Slug = "viabackwards"; Prefix = "ViaBackwards" }
-    )
-    foreach ($vp in $viaPlugins) {
-        $existing = Get-ChildItem -Path $pluginsDir -Filter "$($vp.Prefix)*.jar" -ErrorAction SilentlyContinue
-        if ($existing) {
-            Write-Host "$($vp.Prefix) already exists: $($existing[0].Name)" -ForegroundColor Yellow
-            continue
-        }
-        Write-Host "Fetching latest $($vp.Prefix) for Paper from Modrinth..." -ForegroundColor Cyan
-        $vers = Invoke-RestMethod "https://api.modrinth.com/v2/project/$($vp.Slug)/version?loaders=%5B%22paper%22%5D" -Headers $headers
-        $latestVer = $vers[0]
-        $file = $latestVer.files | Where-Object { $_.primary } | Select-Object -First 1
-        $dest = Join-Path $pluginsDir $file.filename
-        Write-Host "Downloading $($file.filename) ($($latestVer.version_number))..." -ForegroundColor Cyan
-        curl.exe -sSL -o $dest $file.url
-        Write-Host "Downloaded $dest" -ForegroundColor Green
-    }
-}
-
 $eulaPath = Join-Path $serverDir "eula.txt"
 if (!(Test-Path $eulaPath)) {
     Set-Content -Path $eulaPath -Value "eula=true" -Encoding ASCII
@@ -83,4 +60,4 @@ if (!(Test-Path $propsPath) -and (Test-Path $templateProps)) {
     Copy-Item -Path $templateProps -Destination $propsPath
 }
 
-Write-Host "Test server directory ready at $serverDir (Paper $PaperVersion + multi-version ViaVersion/ViaBackwards)" -ForegroundColor Green
+Write-Host "Test server directory ready at $serverDir (Paper $PaperVersion)" -ForegroundColor Green
