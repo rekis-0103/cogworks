@@ -1,0 +1,30 @@
+# Gearhaven / Cogworks Production Configuration Template
+# Copy to plugins/Cogworks/config.yml and set your HTTPS resource pack URL before going live.
+
+resource-pack:
+  enabled: true
+  # Primary production delivery: HTTPS URL + SHA-1 produced by Gradle (:resource-pack:buildPack)
+  url: ""
+  sha1: ""
+  required: false
+  prompt: "Gearhaven membutuhkan Resource Pack Cogworks untuk menampilkan model 3D gir dan mesin."
+  # Optional local development HTTP server (keep disabled in production!)
+  dev-embedded-server:
+    enabled: false
+    bind-host: "0.0.0.0"
+    public-host: "127.0.0.1"
+    port: 8089
+
+kinetics:
+  animation-interval-ticks: 2
+  display-view-range: 1.0
+  sensor-interval-ticks: 10
+  hud-interval-ticks: 5
+  redstone-debounce-ticks: 5
+  max-machines-per-chunk: 64
+  max-nodes-per-network: 512
+
+persistence:
+  engine: "sqlite"
+  sqlite-file: "data/gearhaven.db"
+  flush-interval-ticks: 200

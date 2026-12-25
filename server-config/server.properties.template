@@ -1,0 +1,10 @@
+motd=Gearhaven — Cogworks Industrial Server (Vanilla + Resource Pack)
+online-mode=false
+gamemode=creative
+difficulty=peaceful
+level-type=minecraft\:flat
+spawn-protection=0
+allow-flight=true
+max-players=20
+view-distance=10
+simulation-distance=8

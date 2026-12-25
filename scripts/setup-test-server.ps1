@@ -1,5 +1,5 @@
 param(
-    [string]$PaperVersion = "26.4.1"
+    [string]$PaperVersion = "26.3"
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,13 +11,13 @@ New-Item -ItemType Directory -Force -Path $pluginsDir | Out-Null
 
 $paperJar = Join-Path $serverDir "paper.jar"
 if (!(Test-Path $paperJar)) {
-    Write-Host "Fetching latest PaperMC $PaperVersion build metadata..." -ForegroundColor Cyan
-    $headers = @{ "User-Agent" = "CogworksTestServerSetup/1.0" }
+    Write-Host "Fetching latest STABLE PaperMC $PaperVersion build metadata..." -ForegroundColor Cyan
+    $headers = @{ "User-Agent" = "GearhavenTestServerSetup/2.0" }
     $builds = Invoke-RestMethod "https://fill.papermc.io/v3/projects/paper/versions/$PaperVersion/builds" -Headers $headers
     $latest = $builds[0]
     $downloadUrl = $latest.downloads.'server:default'.url
     $buildId = $latest.id
-    Write-Host "Downloading Paper $PaperVersion build #$buildId..." -ForegroundColor Cyan
+    Write-Host "Downloading Paper $PaperVersion build #$buildId ($($latest.channel))..." -ForegroundColor Cyan
     curl.exe -sSL -o $paperJar $downloadUrl
     Write-Host "Downloaded $paperJar" -ForegroundColor Green
 } else {
@@ -30,19 +30,9 @@ if (!(Test-Path $eulaPath)) {
 }
 
 $propsPath = Join-Path $serverDir "server.properties"
-if (!(Test-Path $propsPath)) {
-    @"
-motd=Cogworks Local Dev Server (Create Mod for Vanilla)
-online-mode=false
-gamemode=creative
-difficulty=peaceful
-level-type=minecraft\:flat
-spawn-protection=0
-allow-flight=true
-max-players=10
-view-distance=10
-simulation-distance=8
-"@ | Set-Content -Path $propsPath -Encoding ASCII
+$templateProps = Join-Path $root "server-config\server.properties.template"
+if (!(Test-Path $propsPath) -and (Test-Path $templateProps)) {
+    Copy-Item -Path $templateProps -Destination $propsPath
 }
 
-Write-Host "Test server directory ready at $serverDir" -ForegroundColor Green
+Write-Host "Test server directory ready at $serverDir (Paper $PaperVersion)" -ForegroundColor Green

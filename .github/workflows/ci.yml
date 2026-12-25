@@ -1,0 +1,35 @@
+name: Cogworks CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build resource pack and run tests
+        run: ./gradlew :resource-pack:buildPack :plugins:cogworks:check :plugins:cogworks:jar --no-daemon
+
+      - name: Upload plugin and resource pack artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cogworks-dist
+          path: |
+            plugins/cogworks/build/libs/*.jar
+            resource-pack/build/distributions/cogworks-pack.zip
+            resource-pack/build/distributions/cogworks-pack.sha1
