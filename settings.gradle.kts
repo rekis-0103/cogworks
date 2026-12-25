@@ -1,4 +1,4 @@
 rootProject.name = "cogworks"
 
-include("cogworks-plugin")
-include("cogworks-resourcepack")
+include(":plugins:cogworks")
+include(":resource-pack")
