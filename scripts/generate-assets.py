@@ -1,7 +1,7 @@
 """
-Procedural generator for Cogworks original 16x16 pixel-art textures,
-3D Minecraft JSON block models, and Minecraft 26.4 item_model definitions.
-Uses only Python standard library (zero external dependencies).
+Procedural generator for Gearhaven / Cogworks original 16x16 pixel-art textures,
+3D Minecraft JSON block models, and Minecraft 26.3 item_model definitions.
+100% original assets using Python stdlib only (zero external dependencies).
 """
 
 import json
@@ -11,16 +11,15 @@ import struct
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK_DIR = os.path.join(ROOT, "cogworks-resourcepack", "src", "main", "pack")
+PACK_DIR = os.path.join(ROOT, "resource-pack", "src", "main", "pack")
 ASSETS_DIR = os.path.join(PACK_DIR, "assets", "cogworks")
 
 
 def write_png(path: str, width: int, height: int, pixels):
-    """Write RGBA pixel matrix [y][x] = (r, g, b, a) to a PNG file using stdlib only."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     raw = bytearray()
     for y in range(height):
-        raw.append(0)  # filter type 0
+        raw.append(0)
         for x in range(width):
             r, g, b, a = pixels[y][x]
             raw.extend((r & 255, g & 255, b & 255, a & 255))
@@ -61,7 +60,6 @@ def generate_textures():
     tex_block = os.path.join(ASSETS_DIR, "textures", "block")
     tex_item = os.path.join(ASSETS_DIR, "textures", "item")
 
-    # 1. Andesite Alloy metal (speckled industrial steel-stone with rivets)
     def andesite_metal(x, y):
         border = x == 0 or y == 0 or x == 15 or y == 15
         rivet = (x in (2, 13)) and (y in (2, 13))
@@ -72,9 +70,13 @@ def generate_textures():
             return (clamp(78 + n // 2), clamp(82 + n // 2), clamp(86 + n // 2), 255)
         return (clamp(124 + n), clamp(128 + n), clamp(132 + n), 255)
 
-    write_png(os.path.join(tex_block, "andesite_metal.png"), 16, 16, make_texture(andesite_metal))
+    def forged_iron(x, y):
+        border = x == 0 or y == 0 or x == 15 or y == 15
+        n = (noise_hash(x, y, 21) % 18) - 9
+        if border:
+            return (46, 50, 56, 255)
+        return (clamp(74 + n), clamp(78 + n), clamp(84 + n), 255)
 
-    # 2. Oak timber (warm wood plank grain)
     def oak_timber(x, y):
         seam = y in (0, 8) or (y < 8 and x == 0) or (y >= 8 and x == 8)
         grain = (noise_hash(x // 2, y, 2) % 18) - 9
@@ -82,9 +84,6 @@ def generate_textures():
             return (110, 78, 44, 255)
         return (clamp(168 + grain), clamp(128 + grain), clamp(76 + grain), 255)
 
-    write_png(os.path.join(tex_block, "oak_timber.png"), 16, 16, make_texture(oak_timber))
-
-    # 3. Dark timber (walnut/spruce wood grain for large wheels/cogs)
     def dark_timber(x, y):
         seam = y in (0, 8) or (y < 8 and x == 0) or (y >= 8 and x == 8)
         grain = (noise_hash(x // 2, y, 3) % 16) - 8
@@ -92,9 +91,6 @@ def generate_textures():
             return (64, 42, 24, 255)
         return (clamp(112 + grain), clamp(76 + grain), clamp(44 + grain), 255)
 
-    write_png(os.path.join(tex_block, "dark_timber.png"), 16, 16, make_texture(dark_timber))
-
-    # 4. Brass plate (warm steampunk gold-brass with corner rivets)
     def brass_plate(x, y):
         border = x == 0 or y == 0 or x == 15 or y == 15
         rivet = (x in (2, 13)) and (y in (2, 13))
@@ -107,19 +103,13 @@ def generate_textures():
         boost = 18 if sheen else 0
         return (clamp(212 + n + boost), clamp(168 + n + boost), clamp(64 + n), 255)
 
-    write_png(os.path.join(tex_block, "brass_plate.png"), 16, 16, make_texture(brass_plate))
-
-    # 5. Andesite Casing (wood interior with bolted dark andesite metal border)
     def andesite_casing(x, y):
         if x < 2 or x > 13 or y < 2 or y > 13:
             return andesite_metal(x, y)
         if (x in (2, 13)) and (y in (2, 13)):
-            return (212, 168, 64, 255)  # brass corner bolts
+            return (212, 168, 64, 255)
         return oak_timber(x, y)
 
-    write_png(os.path.join(tex_block, "andesite_casing.png"), 16, 16, make_texture(andesite_casing))
-
-    # 6. Redstone indicator OFF & ON (for Clutch & Gearshift)
     def redstone_off(x, y):
         if x < 2 or x > 13 or y < 2 or y > 13:
             return andesite_metal(x, y)
@@ -132,10 +122,6 @@ def generate_textures():
         n = (noise_hash(x, y, 7) % 20) - 10
         return (clamp(245 + n), clamp(48 + n), clamp(38 + n), 255)
 
-    write_png(os.path.join(tex_block, "redstone_off.png"), 16, 16, make_texture(redstone_off))
-    write_png(os.path.join(tex_block, "redstone_on.png"), 16, 16, make_texture(redstone_on))
-
-    # 7. Creative Motor casing (royal purple + brass trim + bright magenta core)
     def creative_casing(x, y):
         if x < 2 or x > 13 or y < 2 or y > 13:
             return brass_plate(x, y)
@@ -145,23 +131,27 @@ def generate_textures():
         n = (noise_hash(x, y, 9) % 16) - 8
         return (clamp(88 + n), clamp(42 + n), clamp(128 + n), 255)
 
-    write_png(os.path.join(tex_block, "creative_casing.png"), 16, 16, make_texture(creative_casing))
-
-    # 8. Millstone carved stone
     def millstone_stone(x, y):
         groove = (x % 4 == 0) or (y % 4 == 0)
         n = (noise_hash(x, y, 10) % 20) - 10
         base = 104 if groove else 142
         return (clamp(base + n), clamp(base + n), clamp(base - 2 + n), 255)
 
+    write_png(os.path.join(tex_block, "andesite_metal.png"), 16, 16, make_texture(andesite_metal))
+    write_png(os.path.join(tex_block, "forged_iron.png"), 16, 16, make_texture(forged_iron))
+    write_png(os.path.join(tex_block, "oak_timber.png"), 16, 16, make_texture(oak_timber))
+    write_png(os.path.join(tex_block, "dark_timber.png"), 16, 16, make_texture(dark_timber))
+    write_png(os.path.join(tex_block, "brass_plate.png"), 16, 16, make_texture(brass_plate))
+    write_png(os.path.join(tex_block, "andesite_casing.png"), 16, 16, make_texture(andesite_casing))
+    write_png(os.path.join(tex_block, "redstone_off.png"), 16, 16, make_texture(redstone_off))
+    write_png(os.path.join(tex_block, "redstone_on.png"), 16, 16, make_texture(redstone_on))
+    write_png(os.path.join(tex_block, "creative_casing.png"), 16, 16, make_texture(creative_casing))
     write_png(os.path.join(tex_block, "millstone_stone.png"), 16, 16, make_texture(millstone_stone))
 
     # --- 2D Item Icons ---
-
-    # 9. Andesite Alloy ingot icon
     def item_alloy(x, y):
         if 3 <= x <= 12 and 5 <= y <= 11:
-            if (x == 3 and y == 5) or (x == 12 and y == 5) or (x == 3 and y == 11) or (x == 12 and y == 11):
+            if (x in (3, 12)) and (y in (5, 11)):
                 return (0, 0, 0, 0)
             edge = x in (3, 12) or y in (5, 11)
             n = (noise_hash(x, y, 11) % 22) - 11
@@ -171,35 +161,51 @@ def generate_textures():
             return (clamp(132 + n + hi), clamp(138 + n + hi), clamp(142 + n + hi), 255)
         return (0, 0, 0, 0)
 
-    write_png(os.path.join(tex_item, "andesite_alloy.png"), 16, 16, make_texture(item_alloy))
+    def make_processed_ore(base_rgb, seed):
+        def fn(x, y):
+            d = math.hypot((x - 7.5) * 0.9, (y - 8.0) * 1.05)
+            if d <= 4.6:
+                n = (noise_hash(x, y, seed) % 34) - 17
+                hi = 30 if (x + y < 13) else -15
+                return (clamp(base_rgb[0] + n + hi), clamp(base_rgb[1] + n + hi), clamp(base_rgb[2] + n + hi), 255)
+            if d <= 5.5:
+                return (58, 58, 62, 255)
+            return (0, 0, 0, 0)
+        return fn
 
-    # 10. Brass Wrench icon (diagonal wrench with brass head & wooden handle)
+    def make_sheet(base_rgb, edge_rgb, seed):
+        def fn(x, y):
+            if 2 <= x <= 13 and 3 <= y <= 12:
+                if (x in (2, 13)) and (y in (3, 12)):
+                    return (0, 0, 0, 0)
+                if x in (2, 13) or y in (3, 12):
+                    return (*edge_rgb, 255)
+                rivet = (x in (4, 11)) and (y in (5, 10))
+                if rivet:
+                    return (clamp(base_rgb[0] + 35), clamp(base_rgb[1] + 35), clamp(base_rgb[2] + 35), 255)
+                sheen = 22 if (x + y) in (11, 12, 16) else 0
+                n = (noise_hash(x, y, seed) % 14) - 7
+                return (clamp(base_rgb[0] + n + sheen), clamp(base_rgb[1] + n + sheen), clamp(base_rgb[2] + n + sheen), 255)
+            return (0, 0, 0, 0)
+        return fn
+
     def item_wrench(x, y):
-        # Diagonal handle from bottom-left (2,13) to (9,6)
         if 2 <= x <= 9 and abs((15 - x) - y) <= 1 and y >= 6:
             return (156, 108, 56, 255) if (x + y) % 2 == 0 else (126, 82, 40, 255)
-        # Brass wrench head top-right around (11,4)
         dx, dy = x - 11, y - 4
         dist = math.hypot(dx, dy)
         if 1.4 <= dist <= 3.6:
-            # Notch opening facing top-right
             if dx > 0.5 and dy < -0.5:
                 return (0, 0, 0, 0)
             return (230, 186, 68, 255) if dist < 2.7 else (164, 120, 32, 255)
         return (0, 0, 0, 0)
 
-    write_png(os.path.join(tex_item, "wrench.png"), 16, 16, make_texture(item_wrench))
-
-    # 11. Engineer's Goggles icon (brass frames + cyan lenses + leather strap)
     def item_goggles(x, y):
-        # Strap
         if y in (6, 7) and (1 <= x <= 2 or 13 <= x <= 14 or 7 <= x <= 8):
             return (112, 68, 36, 255)
-        # Left lens centered at (4.5, 7.5), right lens at (11.5, 7.5)
         for cx in (4.5, 11.5):
             d = math.hypot(x - cx, y - 7.5)
             if d <= 1.8:
-                # Cyan glass lens with white specular pixel
                 if x in (4, 11) and y == 6:
                     return (220, 252, 255, 255)
                 return (74, 198, 224, 255)
@@ -207,6 +213,13 @@ def generate_textures():
                 return (222, 176, 62, 255)
         return (0, 0, 0, 0)
 
+    write_png(os.path.join(tex_item, "andesite_alloy.png"), 16, 16, make_texture(item_alloy))
+    write_png(os.path.join(tex_item, "processed_iron.png"), 16, 16, make_texture(make_processed_ore((198, 174, 152), 31)))
+    write_png(os.path.join(tex_item, "processed_copper.png"), 16, 16, make_texture(make_processed_ore((204, 118, 72), 32)))
+    write_png(os.path.join(tex_item, "iron_sheet.png"), 16, 16, make_texture(make_sheet((206, 210, 214), (118, 122, 128), 33)))
+    write_png(os.path.join(tex_item, "copper_sheet.png"), 16, 16, make_texture(make_sheet((204, 118, 76), (124, 66, 40), 34)))
+    write_png(os.path.join(tex_item, "gold_sheet.png"), 16, 16, make_texture(make_sheet((238, 198, 66), (156, 116, 24), 35)))
+    write_png(os.path.join(tex_item, "wrench.png"), 16, 16, make_texture(item_wrench))
     write_png(os.path.join(tex_item, "engineers_goggles.png"), 16, 16, make_texture(item_goggles))
 
 
@@ -214,10 +227,7 @@ def cube(frm, to, tex_key, rot=None):
     elem = {
         "from": frm,
         "to": to,
-        "faces": {
-            face: {"texture": f"#{tex_key}"}
-            for face in ("north", "south", "east", "west", "up", "down")
-        },
+        "faces": {face: {"texture": f"#{tex_key}"} for face in ("north", "south", "east", "west", "up", "down")},
     }
     if rot is not None:
         elem["rotation"] = rot
@@ -238,12 +248,9 @@ def generate_models():
     m_block = os.path.join(ASSETS_DIR, "models", "block")
     m_item = os.path.join(ASSETS_DIR, "models", "item")
 
-    # 1. SHAFT (centered along Y axis: 4x16x4 with brass collars)
+    # 1. SHAFT
     write_json(os.path.join(m_block, "shaft.json"), {
-        "textures": {
-            "metal": "cogworks:block/andesite_metal",
-            "brass": "cogworks:block/brass_plate",
-        },
+        "textures": {"metal": "cogworks:block/andesite_metal", "brass": "cogworks:block/brass_plate"},
         "display": std_block_display(),
         "elements": [
             cube([6, 0, 6], [10, 16, 10], "metal"),
@@ -252,85 +259,63 @@ def generate_models():
         ],
     })
 
-    # 2. COGWHEEL (central shaft + octagonal wooden disc + 8 teeth around Y axis)
-    cog_elems = [
-        cube([6, 0, 6], [10, 16, 10], "metal"),
-        cube([3, 6, 3], [13, 10, 13], "wood"),
-        cube([3, 6, 3], [13, 10, 13], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        # 4 cardinal teeth + 4 rotated 45 deg
-        cube([6.5, 6.2, 0.5], [9.5, 9.8, 15.5], "wood"),
-        cube([0.5, 6.2, 6.5], [15.5, 9.8, 9.5], "wood"),
-        cube([6.5, 6.2, 0.5], [9.5, 9.8, 15.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        cube([0.5, 6.2, 6.5], [15.5, 9.8, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        # Brass hub ring
-        cube([5, 5.5, 5], [11, 10.5, 11], "brass"),
-    ]
+    # 2. COGWHEEL
     write_json(os.path.join(m_block, "cogwheel.json"), {
-        "textures": {
-            "metal": "cogworks:block/andesite_metal",
-            "wood": "cogworks:block/oak_timber",
-            "brass": "cogworks:block/brass_plate",
-        },
+        "textures": {"metal": "cogworks:block/andesite_metal", "wood": "cogworks:block/oak_timber", "brass": "cogworks:block/brass_plate"},
         "display": std_block_display(),
-        "elements": cog_elems,
-    })
-
-    # 3. LARGE COGWHEEL (wider dark timber rim + brass hub + 12 teeth)
-    large_cog_elems = [
-        cube([6, 0, 6], [10, 16, 10], "metal"),
-        cube([4.5, 5.2, 4.5], [11.5, 10.8, 11.5], "brass"),
-        # Spokes + outer wheel body
-        cube([1.5, 6, 1.5], [14.5, 10, 14.5], "wood"),
-        cube([1.5, 6, 1.5], [14.5, 10, 14.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        # Teeth extending out to edges (renderer also scales Large Cogwheel to 1.35x in XZ!)
-        cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood"),
-        cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood"),
-        cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-        cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 22.5}),
-        cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 22.5}),
-        cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": -22.5}),
-        cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": -22.5}),
-    ]
-    write_json(os.path.join(m_block, "large_cogwheel.json"), {
-        "textures": {
-            "metal": "cogworks:block/andesite_metal",
-            "wood": "cogworks:block/dark_timber",
-            "brass": "cogworks:block/brass_plate",
-        },
-        "display": std_block_display(),
-        "elements": large_cog_elems,
-    })
-
-    # 4. WATER WHEEL (shaft + spokes + 8 paddles + side rims)
-    def make_water_wheel(wood_tex: str):
-        elems = [
+        "elements": [
             cube([6, 0, 6], [10, 16, 10], "metal"),
-            cube([4.5, 3, 4.5], [11.5, 13, 11.5], "brass"),
-            # Cross spokes
-            cube([7, 4, 0], [9, 12, 16], "wood"),
-            cube([0, 4, 7], [16, 12, 9], "wood"),
-            cube([7, 4, 0], [9, 12, 16], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-            cube([0, 4, 7], [16, 12, 9], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-            # Side rings (top & bottom rims)
-            cube([1, 2, 1], [15, 3.8, 15], "wood"),
-            cube([1, 12.2, 1], [15, 14, 15], "wood"),
-            cube([1, 2, 1], [15, 3.8, 15], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-            cube([1, 12.2, 1], [15, 14, 15], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
-            # Outer scoops / paddles
-            cube([6, 3, -1], [10, 13, 1], "wood"),
-            cube([6, 3, 15], [10, 13, 17], "wood"),
-            cube([-1, 3, 6], [1, 13, 10], "wood"),
-            cube([15, 3, 6], [17, 13, 10], "wood"),
-        ]
+            cube([3, 6, 3], [13, 10, 13], "wood"),
+            cube([3, 6, 3], [13, 10, 13], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([6.5, 6.2, 0.5], [9.5, 9.8, 15.5], "wood"),
+            cube([0.5, 6.2, 6.5], [15.5, 9.8, 9.5], "wood"),
+            cube([6.5, 6.2, 0.5], [9.5, 9.8, 15.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([0.5, 6.2, 6.5], [15.5, 9.8, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([5, 5.5, 5], [11, 10.5, 11], "brass"),
+        ],
+    })
+
+    # 3. LARGE COGWHEEL
+    write_json(os.path.join(m_block, "large_cogwheel.json"), {
+        "textures": {"metal": "cogworks:block/andesite_metal", "wood": "cogworks:block/dark_timber", "brass": "cogworks:block/brass_plate"},
+        "display": std_block_display(),
+        "elements": [
+            cube([6, 0, 6], [10, 16, 10], "metal"),
+            cube([4.5, 5.2, 4.5], [11.5, 10.8, 11.5], "brass"),
+            cube([1.5, 6, 1.5], [14.5, 10, 14.5], "wood"),
+            cube([1.5, 6, 1.5], [14.5, 10, 14.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood"),
+            cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood"),
+            cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+            cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 22.5}),
+            cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 22.5}),
+            cube([6.5, 6.3, -1.5], [9.5, 9.7, 17.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": -22.5}),
+            cube([-1.5, 6.3, 6.5], [17.5, 9.7, 9.5], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": -22.5}),
+        ],
+    })
+
+    # 4. WATER WHEELS
+    def make_water_wheel(wood_tex: str):
         return {
-            "textures": {
-                "metal": "cogworks:block/andesite_metal",
-                "wood": wood_tex,
-                "brass": "cogworks:block/brass_plate",
-            },
+            "textures": {"metal": "cogworks:block/andesite_metal", "wood": wood_tex, "brass": "cogworks:block/brass_plate"},
             "display": std_block_display(),
-            "elements": elems,
+            "elements": [
+                cube([6, 0, 6], [10, 16, 10], "metal"),
+                cube([4.5, 3, 4.5], [11.5, 13, 11.5], "brass"),
+                cube([7, 4, 0], [9, 12, 16], "wood"),
+                cube([0, 4, 7], [16, 12, 9], "wood"),
+                cube([7, 4, 0], [9, 12, 16], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+                cube([0, 4, 7], [16, 12, 9], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+                cube([1, 2, 1], [15, 3.8, 15], "wood"),
+                cube([1, 12.2, 1], [15, 14, 15], "wood"),
+                cube([1, 2, 1], [15, 3.8, 15], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+                cube([1, 12.2, 1], [15, 14, 15], "wood", {"origin": [8, 8, 8], "axis": "y", "angle": 45}),
+                cube([6, 3, -1], [10, 13, 1], "wood"),
+                cube([6, 3, 15], [10, 13, 17], "wood"),
+                cube([-1, 3, 6], [1, 13, 10], "wood"),
+                cube([15, 3, 6], [17, 13, 10], "wood"),
+            ],
         }
 
     write_json(os.path.join(m_block, "water_wheel.json"), make_water_wheel("cogworks:block/oak_timber"))
@@ -338,11 +323,7 @@ def generate_models():
 
     # 5. HAND CRANK
     write_json(os.path.join(m_block, "hand_crank.json"), {
-        "textures": {
-            "metal": "cogworks:block/andesite_metal",
-            "wood": "cogworks:block/oak_timber",
-            "brass": "cogworks:block/brass_plate",
-        },
+        "textures": {"metal": "cogworks:block/andesite_metal", "wood": "cogworks:block/oak_timber", "brass": "cogworks:block/brass_plate"},
         "display": std_block_display(),
         "elements": [
             cube([6, 0, 6], [10, 8, 10], "metal"),
@@ -351,31 +332,25 @@ def generate_models():
         ],
     })
 
-    # 6. GEARBOX & VERTICAL GEARBOX (open-frame cage so you can see the spinning gear inside!)
+    # 6. GEARBOXES
     def make_cage_housing(frame_tex: str, accent_tex: str):
-        # 12 outer beams forming an open frame cube (thickness 2.5px)
-        t = 2.5
-        e = 16.0 - t
+        t, e = 2.5, 13.5
         return {
             "textures": {"frame": frame_tex, "accent": accent_tex},
             "display": std_block_display(),
             "elements": [
-                # 4 vertical pillars
                 cube([0, 0, 0], [t, 16, t], "frame"),
                 cube([e, 0, 0], [16, 16, t], "frame"),
                 cube([0, 0, e], [t, 16, 16], "frame"),
                 cube([e, 0, e], [16, 16, 16], "frame"),
-                # 4 bottom rails
                 cube([t, 0, 0], [e, t, t], "frame"),
                 cube([t, 0, e], [e, t, 16], "frame"),
                 cube([0, 0, t], [t, t, e], "frame"),
                 cube([e, 0, t], [16, t, e], "frame"),
-                # 4 top rails
                 cube([t, e, 0], [e, 16, t], "frame"),
                 cube([t, e, e], [e, 16, 16], "frame"),
                 cube([0, e, t], [t, 16, e], "frame"),
                 cube([e, e, t], [16, 16, e], "frame"),
-                # Solid top & bottom caps on Y axis (ports are on X/Z faces!)
                 cube([t, 0.5, t], [e, 2.5, e], "accent"),
                 cube([t, 13.5, t], [e, 15.5, e], "accent"),
             ],
@@ -384,14 +359,10 @@ def generate_models():
     write_json(os.path.join(m_block, "gearbox.json"), make_cage_housing("cogworks:block/andesite_casing", "cogworks:block/oak_timber"))
     write_json(os.path.join(m_block, "vertical_gearbox.json"), make_cage_housing("cogworks:block/andesite_casing", "cogworks:block/dark_timber"))
 
-    # 7. CLUTCH & GEARSHIFT (unpowered + powered variants)
+    # 7. CLUTCH & GEARSHIFT
     def make_redstone_housing(band_tex: str, trim_tex: str):
         return {
-            "textures": {
-                "casing": "cogworks:block/andesite_casing",
-                "band": band_tex,
-                "trim": trim_tex,
-            },
+            "textures": {"casing": "cogworks:block/andesite_casing", "band": band_tex, "trim": trim_tex},
             "display": std_block_display(),
             "elements": [
                 cube([1, 1.5, 1], [15, 14.5, 15], "casing"),
@@ -407,10 +378,7 @@ def generate_models():
 
     # 8. CREATIVE MOTOR
     write_json(os.path.join(m_block, "creative_motor.json"), {
-        "textures": {
-            "casing": "cogworks:block/creative_casing",
-            "brass": "cogworks:block/brass_plate",
-        },
+        "textures": {"casing": "cogworks:block/creative_casing", "brass": "cogworks:block/brass_plate"},
         "display": std_block_display(),
         "elements": [
             cube([1, 1, 1], [15, 15, 15], "casing"),
@@ -418,13 +386,9 @@ def generate_models():
         ],
     })
 
-    # 9. MILLSTONE (static carved stone basin + rotating upper grinding wheel!)
+    # 9. MILLSTONE
     write_json(os.path.join(m_block, "millstone.json"), {
-        "textures": {
-            "stone": "cogworks:block/millstone_stone",
-            "wood": "cogworks:block/oak_timber",
-            "metal": "cogworks:block/andesite_metal",
-        },
+        "textures": {"stone": "cogworks:block/millstone_stone", "wood": "cogworks:block/oak_timber", "metal": "cogworks:block/andesite_metal"},
         "display": std_block_display(),
         "elements": [
             cube([1, 0, 1], [15, 7, 15], "stone"),
@@ -433,11 +397,7 @@ def generate_models():
         ],
     })
     write_json(os.path.join(m_block, "millstone_rotor.json"), {
-        "textures": {
-            "stone": "cogworks:block/millstone_stone",
-            "brass": "cogworks:block/brass_plate",
-            "metal": "cogworks:block/andesite_metal",
-        },
+        "textures": {"stone": "cogworks:block/millstone_stone", "brass": "cogworks:block/brass_plate", "metal": "cogworks:block/andesite_metal"},
         "display": std_block_display(),
         "elements": [
             cube([2, 7, 2], [14, 12.2, 14], "stone"),
@@ -447,13 +407,46 @@ def generate_models():
         ],
     })
 
+    # 10. MECHANICAL PRESS (Phase 1 MVP!) + Slamming Hydraulic Head
+    write_json(os.path.join(m_block, "mechanical_press.json"), {
+        "textures": {"casing": "cogworks:block/andesite_casing", "iron": "cogworks:block/forged_iron", "brass": "cogworks:block/brass_plate"},
+        "display": std_block_display(),
+        "elements": [
+            cube([0.5, 2, 0.5], [15.5, 14, 15.5], "casing"),
+            cube([2, 14, 2], [14, 16, 14], "iron"),
+            cube([3, 0.5, 3], [13, 2, 13], "brass"),
+        ],
+    })
+    write_json(os.path.join(m_block, "mechanical_press_head.json"), {
+        "textures": {"iron": "cogworks:block/forged_iron", "metal": "cogworks:block/andesite_metal", "brass": "cogworks:block/brass_plate"},
+        "display": std_block_display(),
+        "elements": [
+            cube([6, 4, 6], [10, 16, 10], "metal"),
+            cube([2, 0, 2], [14, 4.5, 14], "iron"),
+            cube([2.5, 4.5, 2.5], [13.5, 5.5, 13.5], "brass"),
+        ],
+    })
+
+    # 11. DEPOT (Phase 1 MVP!)
+    write_json(os.path.join(m_block, "depot.json"), {
+        "textures": {"casing": "cogworks:block/andesite_casing", "metal": "cogworks:block/andesite_metal", "brass": "cogworks:block/brass_plate"},
+        "display": std_block_display(),
+        "elements": [
+            cube([1, 0, 1], [15, 11, 15], "casing"),
+            cube([0.5, 11, 0.5], [15.5, 13.5, 15.5], "metal"),
+            cube([1.5, 13.5, 1.5], [14.5, 14.2, 14.5], "brass"),
+        ],
+    })
+
     # --- 2D Item Models ---
-    for item_id in ("andesite_alloy", "wrench", "engineers_goggles"):
+    for item_id in (
+        "andesite_alloy", "processed_iron", "processed_copper",
+        "iron_sheet", "copper_sheet", "gold_sheet",
+        "wrench", "engineers_goggles",
+    ):
         write_json(os.path.join(m_item, f"{item_id}.json"), {
             "parent": "minecraft:item/generated",
-            "textures": {
-                "layer0": f"cogworks:item/{item_id}",
-            },
+            "textures": {"layer0": f"cogworks:item/{item_id}"},
         })
 
 
@@ -461,42 +454,26 @@ def generate_item_definitions():
     items_dir = os.path.join(ASSETS_DIR, "items")
 
     block_models = [
-        "shaft",
-        "cogwheel",
-        "large_cogwheel",
-        "water_wheel",
-        "large_water_wheel",
-        "hand_crank",
-        "gearbox",
-        "vertical_gearbox",
-        "clutch",
-        "clutch_powered",
-        "gearshift",
-        "gearshift_powered",
-        "creative_motor",
-        "millstone",
-        "millstone_rotor",
+        "shaft", "cogwheel", "large_cogwheel", "water_wheel", "large_water_wheel",
+        "hand_crank", "gearbox", "vertical_gearbox", "clutch", "clutch_powered",
+        "gearshift", "gearshift_powered", "creative_motor",
+        "millstone", "millstone_rotor",
+        "mechanical_press", "mechanical_press_head", "depot",
     ]
     item_models = [
-        "andesite_alloy",
-        "wrench",
-        "engineers_goggles",
+        "andesite_alloy", "processed_iron", "processed_copper",
+        "iron_sheet", "copper_sheet", "gold_sheet",
+        "wrench", "engineers_goggles",
     ]
 
     for name in block_models:
         write_json(os.path.join(items_dir, f"{name}.json"), {
-            "model": {
-                "type": "minecraft:model",
-                "model": f"cogworks:block/{name}",
-            }
+            "model": {"type": "minecraft:model", "model": f"cogworks:block/{name}"}
         })
 
     for name in item_models:
         write_json(os.path.join(items_dir, f"{name}.json"), {
-            "model": {
-                "type": "minecraft:model",
-                "model": f"cogworks:item/{name}",
-            }
+            "model": {"type": "minecraft:model", "model": f"cogworks:item/{name}"}
         })
 
 
@@ -504,4 +481,4 @@ if __name__ == "__main__":
     generate_textures()
     generate_models()
     generate_item_definitions()
-    print(f"Generated Cogworks resource pack assets in {ASSETS_DIR}")
+    print(f"Generated Gearhaven / Cogworks 26.3 resource pack assets in {ASSETS_DIR}")
