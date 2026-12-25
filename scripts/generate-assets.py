@@ -146,7 +146,18 @@ def generate_textures():
     write_png(os.path.join(tex_block, "redstone_off.png"), 16, 16, make_texture(redstone_off))
     write_png(os.path.join(tex_block, "redstone_on.png"), 16, 16, make_texture(redstone_on))
     write_png(os.path.join(tex_block, "creative_casing.png"), 16, 16, make_texture(creative_casing))
+    def goggles_lens(x, y):
+        border = x == 0 or y == 0 or x == 15 or y == 15
+        if border:
+            return (44, 138, 168, 255)
+        glint = (x + y) in (5, 6, 7)
+        if glint:
+            return (212, 248, 255, 255)
+        n = (noise_hash(x, y, 41) % 16) - 8
+        return (clamp(76 + n), clamp(198 + n), clamp(226 + n), 255)
+
     write_png(os.path.join(tex_block, "millstone_stone.png"), 16, 16, make_texture(millstone_stone))
+    write_png(os.path.join(tex_block, "goggles_lens.png"), 16, 16, make_texture(goggles_lens))
 
     # --- 2D Item Icons ---
     def item_alloy(x, y):
@@ -438,16 +449,51 @@ def generate_models():
         ],
     })
 
+    # 12. ENGINEER'S GOGGLES (3D Wearable Head Model aligned to player eye level)
+    write_json(os.path.join(m_block, "engineers_goggles_worn.json"), {
+        "textures": {
+            "brass": "cogworks:block/brass_plate",
+            "strap": "cogworks:block/dark_timber",
+            "lens": "cogworks:block/goggles_lens",
+        },
+        "display": {
+            "head": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1.0, 1.0, 1.0]},
+        },
+        "elements": [
+            # Left brass housing & cyan glass lens (front/north face, eye level y=6.2..10.6)
+            cube([1.5, 6.2, -1.2], [6.8, 10.6, 0.8], "brass"),
+            cube([2.2, 6.9, -1.5], [6.1, 9.9, -0.8], "lens"),
+            # Right brass housing & cyan glass lens
+            cube([9.2, 6.2, -1.2], [14.5, 10.6, 0.8], "brass"),
+            cube([9.9, 6.9, -1.5], [13.8, 9.9, -0.8], "lens"),
+            # Nose bridge
+            cube([6.8, 7.8, -0.8], [9.2, 9.2, 0.4], "brass"),
+            # Leather head strap wrapping snugly around sides & back of head
+            cube([-0.6, 7.3, 0.4], [0.6, 9.5, 16.4], "strap"),
+            cube([15.4, 7.3, 0.4], [16.6, 9.5, 16.4], "strap"),
+            cube([-0.6, 7.3, 15.4], [16.6, 9.5, 16.6], "strap"),
+        ],
+    })
+
     # --- 2D Item Models ---
     for item_id in (
         "andesite_alloy", "processed_iron", "processed_copper",
         "iron_sheet", "copper_sheet", "gold_sheet",
-        "wrench", "engineers_goggles",
+        "wrench",
     ):
         write_json(os.path.join(m_item, f"{item_id}.json"), {
             "parent": "minecraft:item/generated",
             "textures": {"layer0": f"cogworks:item/{item_id}"},
         })
+
+    # Engineer's Goggles 2D icon (with sane head fallback in case select isn't used)
+    write_json(os.path.join(m_item, "engineers_goggles.json"), {
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": "cogworks:item/engineers_goggles"},
+        "display": {
+            "head": {"rotation": [0, 0, 0], "translation": [0, 0, -6.5], "scale": [0.95, 0.95, 0.95]},
+        },
+    })
 
 
 def generate_item_definitions():
@@ -463,7 +509,7 @@ def generate_item_definitions():
     item_models = [
         "andesite_alloy", "processed_iron", "processed_copper",
         "iron_sheet", "copper_sheet", "gold_sheet",
-        "wrench", "engineers_goggles",
+        "wrench",
     ]
 
     for name in block_models:
@@ -475,6 +521,27 @@ def generate_item_definitions():
         write_json(os.path.join(items_dir, f"{name}.json"), {
             "model": {"type": "minecraft:model", "model": f"cogworks:item/{name}"}
         })
+
+    # Engineer's Goggles uses 3D worn model on head, crisp 2D icon in GUI/hand/ground
+    write_json(os.path.join(items_dir, "engineers_goggles.json"), {
+        "model": {
+            "type": "minecraft:select",
+            "property": "minecraft:display_context",
+            "cases": [
+                {
+                    "when": "head",
+                    "model": {
+                        "type": "minecraft:model",
+                        "model": "cogworks:block/engineers_goggles_worn",
+                    },
+                }
+            ],
+            "fallback": {
+                "type": "minecraft:model",
+                "model": "cogworks:item/engineers_goggles",
+            },
+        }
+    })
 
 
 if __name__ == "__main__":

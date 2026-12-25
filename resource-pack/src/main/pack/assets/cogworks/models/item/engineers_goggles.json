@@ -2,5 +2,24 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "cogworks:item/engineers_goggles"
+  },
+  "display": {
+    "head": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        -6.5
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    }
   }
 }

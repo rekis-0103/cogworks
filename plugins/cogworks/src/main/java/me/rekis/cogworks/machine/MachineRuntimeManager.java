@@ -729,15 +729,19 @@ public final class MachineRuntimeManager {
                     Block waterBlock = world.getBlockAt(pos.x() + dx, pos.y() + dy, pos.z() + dz);
                     if (!isWaterPresent(waterBlock)) continue;
 
-                    double[] flow = estimateWaterFlowVector(waterBlock);
+                    double[] flow = estimateWaterFlowVector(waterBlock, pos);
                     samples.add(new WaterFlowTorque.FlowSample(dx, dy, dz, flow[0], flow[1], flow[2]));
                 }
             }
         }
-        return WaterFlowTorque.computeWheelDirection(axis, samples);
+        int hNegX = effectiveWaterHeight(world.getBlockAt(pos.x() - 1, pos.y(), pos.z()));
+        int hPosX = effectiveWaterHeight(world.getBlockAt(pos.x() + 1, pos.y(), pos.z()));
+        int hNegZ = effectiveWaterHeight(world.getBlockAt(pos.x(), pos.y(), pos.z() - 1));
+        int hPosZ = effectiveWaterHeight(world.getBlockAt(pos.x(), pos.y(), pos.z() + 1));
+        return WaterFlowTorque.computeWheelDirection(axis, samples, hNegX, hPosX, hNegZ, hPosZ);
     }
 
-    private static double[] estimateWaterFlowVector(Block waterBlock) {
+    private static double[] estimateWaterFlowVector(Block waterBlock, BlockPos wheelPos) {
         double fx = 0.0;
         double fy = 0.0;
         double fz = 0.0;
@@ -753,6 +757,9 @@ public final class MachineRuntimeManager {
         int[][] horiz = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (int[] dir : horiz) {
             Block neighbor = waterBlock.getRelative(dir[0], 0, dir[1]);
+            boolean isWheelBlock = neighbor.getX() == wheelPos.x()
+                    && neighbor.getY() == wheelPos.y()
+                    && neighbor.getZ() == wheelPos.z();
             if (isWaterPresent(neighbor)) {
                 int nHeight = effectiveWaterHeight(neighbor);
                 int diff = myHeight - nHeight;
@@ -760,8 +767,8 @@ public final class MachineRuntimeManager {
                     fx += dir[0] * Math.signum(diff);
                     fz += dir[1] * Math.signum(diff);
                 }
-            } else if (neighbor.isPassable() && myHeight > 0) {
-                // Water at an open drop flows slightly outward toward the drop
+            } else if ((neighbor.isPassable() || isWheelBlock) && myHeight > 0) {
+                // Water at an open drop or pushing against the water wheel flows outward into it
                 fx += dir[0] * 0.5;
                 fz += dir[1] * 0.5;
             }

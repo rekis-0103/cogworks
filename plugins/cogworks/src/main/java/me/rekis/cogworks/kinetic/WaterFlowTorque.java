@@ -30,15 +30,38 @@ public final class WaterFlowTorque {
      * Returns +1 for positive rotation, -1 for negative rotation, or 0 if net flow cancels / is still.
      */
     public static int computeWheelDirection(Axis3D axis, List<FlowSample> samples) {
-        if (samples == null || samples.isEmpty()) {
-            return 0;
+        return computeWheelDirection(axis, samples, 0, 0, 0, 0);
+    }
+
+    /**
+     * Computes wheel rotation direction using tangential 3D cross-product torque (r x f) · axis first,
+     * and falls back to direct-channel head pressure difference across the wheel's in-plane axes
+     * (e.g., a 3x1 water channel with the Water Wheel placed directly in the middle).
+     */
+    public static int computeWheelDirection(
+            Axis3D axis,
+            List<FlowSample> samples,
+            int hNegX,
+            int hPosX,
+            int hNegZ,
+            int hPosZ
+    ) {
+        if (samples != null && !samples.isEmpty()) {
+            double totalTorque = 0.0;
+            for (FlowSample s : samples) {
+                totalTorque += torqueComponent(axis, s.rx(), s.ry(), s.rz(), s.fx(), s.fy(), s.fz());
+            }
+            if (totalTorque > EPSILON) return 1;
+            if (totalTorque < -EPSILON) return -1;
         }
-        double totalTorque = 0.0;
-        for (FlowSample s : samples) {
-            totalTorque += torqueComponent(axis, s.rx(), s.ry(), s.rz(), s.fx(), s.fy(), s.fz());
-        }
-        if (totalTorque > EPSILON) return 1;
-        if (totalTorque < -EPSILON) return -1;
-        return 0;
+
+        // Direct-channel fallback when water pushes straight across the wheel (r || f)
+        int diffX = hNegX - hPosX;
+        int diffZ = hNegZ - hPosZ;
+        return switch (axis) {
+            case Z -> Integer.compare(diffX, 0);
+            case X -> Integer.compare(0, diffZ);
+            case Y -> diffX != 0 ? Integer.compare(diffX, 0) : Integer.compare(0, diffZ);
+        };
     }
 }

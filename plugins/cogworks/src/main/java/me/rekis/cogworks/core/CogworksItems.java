@@ -91,7 +91,7 @@ public final class CogworksItems {
                 List.of("Klik kanan: Putar sumbu / atur RPM", "Shift + Klik kanan: Bongkar cepat blok Cogworks"), null, false
         ));
         register(new ItemDefinition(
-                ID_ENGINEERS_GOGGLES, "Engineer's Goggles", NamedTextColor.GOLD, Material.CARVED_PUMPKIN,
+                ID_ENGINEERS_GOGGLES, "Engineer's Goggles", NamedTextColor.GOLD, Material.PAPER,
                 List.of("Pakai di slot helm untuk melihat RPM, SU, dan diagnosis konflik."), null, true
         ));
 
@@ -163,6 +163,7 @@ public final class CogworksItems {
             EquippableComponent equippable = meta.getEquippable();
             equippable.setSlot(EquipmentSlot.HEAD);
             equippable.setSwappable(true);
+            equippable.setCameraOverlay(null);
             meta.setEquippable(equippable);
         }
 
