@@ -1,0 +1,22 @@
+name: Cogworks
+version: '${version}'
+main: me.rekis.cogworks.CogworksPlugin
+api-version: '26.3'
+description: Gearhaven mechanical engineering and industrial automation plugin for vanilla Minecraft clients.
+authors:
+  - Rekis
+libraries:
+  - org.xerial:sqlite-jdbc:3.49.1.0
+commands:
+  cogworks:
+    description: Main command for Cogworks items, kits, resource pack, benchmarks, and debugging.
+    aliases: [cw, create]
+    usage: /cogworks <kit|give|pack|debug|bench>
+    permission: cogworks.use
+permissions:
+  cogworks.use:
+    description: Allows using basic Cogworks commands
+    default: true
+  cogworks.admin:
+    description: Allows administrative commands, ownership bypass, and benchmarks
+    default: op

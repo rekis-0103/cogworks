@@ -1,0 +1,26 @@
+resource-pack:
+  enabled: true
+  # Production HTTPS URL & SHA-1 (leave blank to use dev-embedded-server for localhost testing)
+  url: ""
+  sha1: ""
+  required: false
+  prompt: "Gearhaven membutuhkan Resource Pack Cogworks untuk menampilkan model 3D gir dan mesin."
+  dev-embedded-server:
+    enabled: true
+    bind-host: "0.0.0.0"
+    public-host: "127.0.0.1"
+    port: 8089
+
+kinetics:
+  animation-interval-ticks: 2
+  display-view-range: 1.0
+  sensor-interval-ticks: 10
+  hud-interval-ticks: 5
+  redstone-debounce-ticks: 5
+  max-machines-per-chunk: 64
+  max-nodes-per-network: 512
+
+persistence:
+  engine: "sqlite"
+  sqlite-file: "data/gearhaven.db"
+  flush-interval-ticks: 200
