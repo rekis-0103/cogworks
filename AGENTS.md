@@ -52,5 +52,5 @@ This file defines mandatory rules for AI coding agents working on this repositor
 
 1. Run validation & tests (`.\gradlew.bat test` or `.\gradlew.bat check`) and ensure all tests pass before committing.
 2. Verify `git status` and confirm zero private/runtime files (`test-server/`, `*.db`, secrets, local user paths) are staged.
-3. Organize all changes into **clean, separate, logical commits** using Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `chore(...)`, `test(...)`) directly on branch **`main`**.
-4. Immediately push to GitHub with **`git push origin main`** and report the pushed commit hashes to the user.
+3. Combine all changes from the prompt into **1 single clean commit** using Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `chore(...)`, `test(...)`) directly on branch **`main`**.
+4. Immediately push to GitHub with **`git push origin main`** and report the pushed commit hash to the user.
