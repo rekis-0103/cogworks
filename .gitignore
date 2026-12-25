@@ -1,0 +1,43 @@
+# Gradle & Build Outputs
+.gradle/
+build/
+**/build/
+out/
+
+# IDE & Editor
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Local Test Server & Runtime Data
+test-server/
+world/
+world_nether/
+world_the_end/
+playerdata/
+logs/
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Secrets, Credentials & Local Overrides
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.jks
+secrets/
+*.local.yml
+*.local.properties
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
