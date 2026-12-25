@@ -26,10 +26,10 @@ Lihat dokumen arsitektur lengkap (*Single Source of Truth*) di [BLUEPRINT.md](BL
 .\scripts\run-test-server.ps1
 ```
 
-Script otomatis mengunduh **PaperMC 26.3 STABLE**, mem-build plugin & resource pack (`./gradlew deployTestServer`), lalu menyalakan server lokal di `localhost:25565`.
+Script otomatis mengunduh **PaperMC 26.3 STABLE**, **ViaVersion**, dan **ViaBackwards** ke `test-server/`, mem-build plugin & resource pack (`./gradlew deployTestServer`), lalu menyalakan server lokal di `localhost:25565`.
 
-1. Join menggunakan **Minecraft Java Edition 26.3 (Vanilla)** ke `localhost`.
-2. Terima prompt **Resource Pack**.
+1. Join menggunakan **Minecraft Java Edition 26.3 (Vanilla)** — atau versi **26.4 / 26.4.1** maupun versi di bawahnya (didukung otomatis oleh **ViaVersion + ViaBackwards** di `test-server/`) ke `localhost`.
+2. Terima prompt **Resource Pack** (catatan: format pack utama mengunci `26.3` / format `97`, sehingga client versi lain dapat melihat peringatan kompatibilitas pack standar Minecraft, namun tetap bisa diterapkan).
 3. Jalankan `/cogworks kit` di chat untuk mendapatkan Starter Kit Mechanical MVP (Wrench, Engineer's Goggles, Water Wheel, Cogwheels, Gearbox, Millstone, Mechanical Press, Depot, Iron Ore, Iron Ingot).
 
 ## Menjalankan Unit & Integration Tests
