@@ -12,10 +12,14 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -96,6 +100,13 @@ public final class CogworksListener implements Listener {
             return;
         }
 
+        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+            if (handleHandheldCreateTool(player, handItem)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+
         if (action != Action.RIGHT_CLICK_BLOCK || clicked == null) return;
 
         KineticNode clickedNode = manager.getNode(clicked);
@@ -124,14 +135,29 @@ public final class CogworksListener implements Listener {
             return;
         }
 
-        // 2. Depot item place/take
-        if (clickedNode != null && clickedNode.type() == KineticBlockType.DEPOT && items.getKineticBlockType(handItem) == null) {
+        // 2. Depot / Basin item place/take
+        if (clickedNode != null && (clickedNode.type() == KineticBlockType.DEPOT || clickedNode.type() == KineticBlockType.BASIN)
+                && items.getKineticBlockType(handItem) == null) {
             event.setCancelled(true);
             if (!manager.ownershipGuard().canPerform(player, clickedNode, OwnershipGuard.ActionType.OPERATE)) {
                 denyOwnership(player);
                 return;
             }
             manager.interactDepot(player, clicked.getWorld(), clickedNode, handItem);
+            return;
+        }
+
+        // 2b. Blaze Burner fueling & Gauge readout
+        if (clickedNode != null && clickedNode.type() == KineticBlockType.BLAZE_BURNER && items.getKineticBlockType(handItem) == null) {
+            if (manager.tryFuelBlazeBurner(player, clicked.getWorld(), clickedNode, handItem)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (clickedNode != null && (clickedNode.type() == KineticBlockType.SPEEDOMETER || clickedNode.type() == KineticBlockType.STRESSOMETER)
+                && items.getKineticBlockType(handItem) == null) {
+            event.setCancelled(true);
+            manager.showGaugeReadout(player, clicked.getWorld(), clickedNode);
             return;
         }
 
@@ -146,7 +172,7 @@ public final class CogworksListener implements Listener {
             return;
         }
 
-        // 4. Millstone grinding
+        // 4. Millstone / Crushing Wheel / Mechanical Saw processing
         if (clickedNode != null && clickedNode.type() == KineticBlockType.MILLSTONE && items.getKineticBlockType(handItem) == null) {
             if (!manager.ownershipGuard().canPerform(player, clickedNode, OwnershipGuard.ActionType.OPERATE)) {
                 event.setCancelled(true);
@@ -154,6 +180,28 @@ public final class CogworksListener implements Listener {
                 return;
             }
             if (manager.tryGrindInMillstone(player, clicked.getWorld(), clickedNode, handItem)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (clickedNode != null && clickedNode.type() == KineticBlockType.CRUSHING_WHEEL && items.getKineticBlockType(handItem) == null) {
+            if (!manager.ownershipGuard().canPerform(player, clickedNode, OwnershipGuard.ActionType.OPERATE)) {
+                event.setCancelled(true);
+                denyOwnership(player);
+                return;
+            }
+            if (manager.tryCrushInCrushingWheel(player, clicked.getWorld(), clickedNode, handItem)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (clickedNode != null && clickedNode.type() == KineticBlockType.MECHANICAL_SAW && items.getKineticBlockType(handItem) == null) {
+            if (!manager.ownershipGuard().canPerform(player, clickedNode, OwnershipGuard.ActionType.OPERATE)) {
+                event.setCancelled(true);
+                denyOwnership(player);
+                return;
+            }
+            if (manager.trySawInMechanicalSaw(player, clicked.getWorld(), clickedNode, handItem)) {
                 event.setCancelled(true);
                 return;
             }
@@ -254,6 +302,62 @@ public final class CogworksListener implements Listener {
                 block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.5, 0.5), drop);
             }
         }
+    }
+
+    private boolean handleHandheldCreateTool(Player player, ItemStack handItem) {
+        String id = items.getCustomItemId(handItem);
+        if (id == null) return false;
+
+        // 1. Sand Paper / Red Sand Paper polishing Rose Quartz in offhand
+        if (items.isSandPaper(handItem)) {
+            ItemStack offhand = player.getInventory().getItemInOffHand();
+            if (CogworksItems.ID_ROSE_QUARTZ.equals(items.getCustomItemId(offhand))) {
+                offhand.setAmount(offhand.getAmount() - 1);
+                ItemStack polished = items.createItem(CogworksItems.ID_POLISHED_ROSE_QUARTZ, 1);
+                var leftover = player.getInventory().addItem(polished);
+                leftover.values().forEach(it -> player.getWorld().dropItemNaturally(player.getLocation(), it));
+                player.getWorld().playSound(player.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 0.7f, 1.5f);
+                player.getWorld().spawnParticle(Particle.CRIT, player.getEyeLocation().add(player.getLocation().getDirection().multiply(0.8)), 8, 0.15, 0.15, 0.15, 0.03);
+                player.sendActionBar(Component.text("✨ Memoles Rose Quartz -> Polished Rose Quartz!", NamedTextColor.LIGHT_PURPLE));
+                return true;
+            }
+            return false;
+        }
+
+        // 2. Nugget of Experience -> absorb +5 XP
+        if (CogworksItems.ID_EXPERIENCE_NUGGET.equals(id)) {
+            handItem.setAmount(handItem.getAmount() - 1);
+            player.giveExp(5);
+            player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
+            return true;
+        }
+
+        // 3. Builder's Tea -> Haste I for 60s
+        if (CogworksItems.ID_BUILDERS_TEA.equals(id)) {
+            handItem.setAmount(handItem.getAmount() - 1);
+            player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 1200, 0));
+            player.playSound(player.getLocation(), Sound.ENTITY_GENERIC_DRINK, 0.8f, 1.1f);
+            player.sendActionBar(Component.text("☕ Builder's Tea: Haste I (60 detik)!", NamedTextColor.GOLD));
+            return true;
+        }
+
+        // 4. Potato Cannon -> fires Potato / Baked Potato from inventory
+        if (CogworksItems.ID_POTATO_CANNON.equals(id)) {
+            Material ammo = null;
+            if (player.getInventory().contains(Material.BAKED_POTATO)) ammo = Material.BAKED_POTATO;
+            else if (player.getInventory().contains(Material.POTATO)) ammo = Material.POTATO;
+            if (ammo == null) {
+                player.sendActionBar(Component.text("🥔 Potato Cannon butuh Potato atau Baked Potato di inventory!", NamedTextColor.YELLOW));
+                return true;
+            }
+            player.getInventory().removeItem(new ItemStack(ammo, 1));
+            Snowball proj = player.launchProjectile(Snowball.class, player.getLocation().getDirection().multiply(2.1));
+            proj.setItem(new ItemStack(ammo));
+            player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.35f, 1.7f);
+            return true;
+        }
+
+        return false;
     }
 
     private static void denyOwnership(Player player) {

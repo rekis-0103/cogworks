@@ -1,17 +1,22 @@
 {
   "recipes": [
-    { "input": "minecraft:iron_ore", "output": "cogworks:processed_iron", "count": 2, "ticks": 60 },
-    { "input": "minecraft:deepslate_iron_ore", "output": "cogworks:processed_iron", "count": 2, "ticks": 60 },
-    { "input": "minecraft:raw_iron", "output": "cogworks:processed_iron", "count": 2, "ticks": 50 },
-    { "input": "minecraft:copper_ore", "output": "cogworks:processed_copper", "count": 2, "ticks": 60 },
-    { "input": "minecraft:deepslate_copper_ore", "output": "cogworks:processed_copper", "count": 2, "ticks": 60 },
-    { "input": "minecraft:raw_copper", "output": "cogworks:processed_copper", "count": 2, "ticks": 50 },
+    { "input": "minecraft:iron_ore", "output": "cogworks:crushed_raw_iron", "count": 2, "ticks": 60 },
+    { "input": "minecraft:deepslate_iron_ore", "output": "cogworks:crushed_raw_iron", "count": 2, "ticks": 60 },
+    { "input": "minecraft:raw_iron", "output": "cogworks:crushed_raw_iron", "count": 2, "ticks": 50 },
+    { "input": "minecraft:copper_ore", "output": "cogworks:crushed_raw_copper", "count": 2, "ticks": 60 },
+    { "input": "minecraft:deepslate_copper_ore", "output": "cogworks:crushed_raw_copper", "count": 2, "ticks": 60 },
+    { "input": "minecraft:raw_copper", "output": "cogworks:crushed_raw_copper", "count": 2, "ticks": 50 },
+    { "input": "minecraft:gold_ore", "output": "cogworks:crushed_raw_gold", "count": 2, "ticks": 60 },
+    { "input": "minecraft:deepslate_gold_ore", "output": "cogworks:crushed_raw_gold", "count": 2, "ticks": 60 },
+    { "input": "minecraft:raw_gold", "output": "cogworks:crushed_raw_gold", "count": 2, "ticks": 50 },
+    { "input": "cogworks:raw_zinc", "output": "cogworks:crushed_raw_zinc", "count": 2, "ticks": 50 },
     { "input": "minecraft:cobblestone", "output": "minecraft:gravel", "count": 1, "ticks": 40 },
     { "input": "minecraft:gravel", "output": "minecraft:sand", "count": 1, "ticks": 40 },
-    { "input": "minecraft:wheat", "output": "minecraft:bread", "count": 1, "ticks": 30 },
+    { "input": "minecraft:wheat", "output": "cogworks:wheat_flour", "count": 2, "ticks": 30 },
     { "input": "minecraft:bone", "output": "minecraft:bone_meal", "count": 4, "ticks": 30 },
     { "input": "minecraft:blaze_rod", "output": "minecraft:blaze_powder", "count": 3, "ticks": 40 },
     { "input": "minecraft:sugar_cane", "output": "minecraft:sugar", "count": 2, "ticks": 30 },
-    { "input": "minecraft:white_wool", "output": "minecraft:string", "count": 2, "ticks": 30 }
+    { "input": "minecraft:white_wool", "output": "minecraft:string", "count": 2, "ticks": 30 },
+    { "input": "minecraft:paper", "output": "cogworks:pulp", "count": 1, "ticks": 25 }
   ]
 }

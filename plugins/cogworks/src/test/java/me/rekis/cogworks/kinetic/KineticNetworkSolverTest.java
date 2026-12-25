@@ -138,4 +138,21 @@ class KineticNetworkSolverTest {
         assertEquals(Rational.ZERO, remoteShaft.speedRpm());
         assertTrue(res.boundaryNodes().contains(wheel.pos()));
     }
+
+    @Test
+    void encasedChainDriveAndRotationSpeedControllerPropagateExactRatios() {
+        KineticNode steam = place(0, 0, 0, KineticBlockType.STEAM_ENGINE, Axis3D.X);
+        steam.setGeneratorActive(true); // 64 RPM, 2048 SU
+        place(1, 0, 0, KineticBlockType.ENCASED_CHAIN_DRIVE, Axis3D.X);
+        KineticNode chain2 = place(1, 0, 1, KineticBlockType.ENCASED_CHAIN_DRIVE, Axis3D.X);
+        KineticNode rsc = place(2, 0, 1, KineticBlockType.ROTATION_SPEED_CONTROLLER, Axis3D.X);
+        rsc.setConfiguredRpm(Rational.TWO); // 2x multiplier
+        KineticNode topCog = place(2, 1, 1, KineticBlockType.LARGE_COGWHEEL, Axis3D.Y);
+
+        solver.solveAll(world);
+
+        assertEquals(Rational.of(64), chain2.speedRpm());
+        assertEquals(Rational.of(128), topCog.speedRpm());
+        assertEquals(NetworkStatus.OK, topCog.status());
+    }
 }

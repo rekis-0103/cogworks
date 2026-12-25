@@ -1,7 +1,7 @@
 {
   "textures": {
     "casing": "cogworks:block/andesite_casing",
-    "band": "cogworks:block/redstone_off",
+    "accent": "cogworks:block/redstone_off",
     "trim": "cogworks:block/brass_plate"
   },
   "display": {
@@ -95,12 +95,12 @@
     {
       "from": [
         1,
-        1.5,
+        1,
         1
       ],
       "to": [
         15,
-        14.5,
+        15,
         15
       ],
       "faces": {
@@ -137,35 +137,35 @@
       ],
       "faces": {
         "north": {
-          "texture": "#band"
+          "texture": "#accent"
         },
         "south": {
-          "texture": "#band"
+          "texture": "#accent"
         },
         "east": {
-          "texture": "#band"
+          "texture": "#accent"
         },
         "west": {
-          "texture": "#band"
+          "texture": "#accent"
         },
         "up": {
-          "texture": "#band"
+          "texture": "#accent"
         },
         "down": {
-          "texture": "#band"
+          "texture": "#accent"
         }
       }
     },
     {
       "from": [
-        4.5,
-        0.2,
-        4.5
+        4,
+        0,
+        4
       ],
       "to": [
-        11.5,
-        15.8,
-        11.5
+        12,
+        16,
+        12
       ],
       "faces": {
         "north": {

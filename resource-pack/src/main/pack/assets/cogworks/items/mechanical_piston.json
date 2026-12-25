@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "cogworks:block/mechanical_piston"
+  }
+}

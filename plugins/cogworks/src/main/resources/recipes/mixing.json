@@ -1,0 +1,9 @@
+{
+  "recipes": [
+    { "input": "cogworks:wheat_flour", "output": "cogworks:dough", "count": 2, "ticks": 30 },
+    { "input": "minecraft:copper_ingot", "output": "cogworks:brass_ingot", "count": 1, "ticks": 40 },
+    { "input": "cogworks:zinc_ingot", "output": "cogworks:brass_ingot", "count": 1, "ticks": 40 },
+    { "input": "minecraft:andesite", "output": "cogworks:andesite_alloy", "count": 2, "ticks": 30 },
+    { "input": "minecraft:quartz", "output": "cogworks:rose_quartz", "count": 1, "ticks": 35 }
+  ]
+}

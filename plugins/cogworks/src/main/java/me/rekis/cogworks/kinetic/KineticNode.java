@@ -231,8 +231,11 @@ public final class KineticNode {
         if (!type.isKinetic()) {
             return false;
         }
-        if (type == KineticBlockType.MILLSTONE) {
+        if (type == KineticBlockType.MILLSTONE || type == KineticBlockType.TURNTABLE) {
             return face == Direction3D.DOWN;
+        }
+        if (type == KineticBlockType.MECHANICAL_MIXER) {
+            return face == Direction3D.UP;
         }
         if (type == KineticBlockType.GEARBOX) {
             return face.axis() != Axis3D.Y;

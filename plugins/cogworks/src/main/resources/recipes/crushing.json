@@ -1,0 +1,14 @@
+{
+  "recipes": [
+    { "input": "minecraft:iron_ore", "output": "cogworks:crushed_raw_iron", "count": 3, "ticks": 50 },
+    { "input": "minecraft:deepslate_iron_ore", "output": "cogworks:crushed_raw_iron", "count": 3, "ticks": 50 },
+    { "input": "minecraft:copper_ore", "output": "cogworks:crushed_raw_copper", "count": 3, "ticks": 50 },
+    { "input": "minecraft:gold_ore", "output": "cogworks:crushed_raw_gold", "count": 3, "ticks": 50 },
+    { "input": "cogworks:raw_zinc", "output": "cogworks:crushed_raw_zinc", "count": 3, "ticks": 45 },
+    { "input": "minecraft:obsidian", "output": "cogworks:powdered_obsidian", "count": 2, "ticks": 80 },
+    { "input": "minecraft:netherrack", "output": "cogworks:cinder_flour", "count": 2, "ticks": 40 },
+    { "input": "minecraft:deepslate", "output": "cogworks:raw_zinc", "count": 1, "ticks": 50 },
+    { "input": "minecraft:cobblestone", "output": "minecraft:gravel", "count": 2, "ticks": 30 },
+    { "input": "minecraft:gravel", "output": "minecraft:flint", "count": 1, "ticks": 30 }
+  ]
+}

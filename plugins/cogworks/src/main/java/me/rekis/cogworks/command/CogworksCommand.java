@@ -57,6 +57,7 @@ public final class CogworksCommand implements CommandExecutor, TabCompleter {
             case "pack" -> handlePack(sender, args);
             case "debug" -> handleDebug(sender);
             case "bench" -> handleBench(sender, args);
+            case "credits" -> handleCredits(sender);
             default -> sendHelp(sender);
         }
         return true;
@@ -74,6 +75,22 @@ public final class CogworksCommand implements CommandExecutor, TabCompleter {
                 .append(Component.text(" - Status jaringan kinetik & resource pack", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text("/cogworks bench <spawn <n>|clear>", NamedTextColor.YELLOW)
                 .append(Component.text(" - Spawn/bersihkan grid benchmark untuk Spark MSPT", NamedTextColor.GRAY)));
+        sender.sendMessage(Component.text("/cogworks credits", NamedTextColor.YELLOW)
+                .append(Component.text(" - Kredit & atribusi resmi Create Mod", NamedTextColor.GRAY)));
+    }
+
+    private void handleCredits(CommandSender sender) {
+        sender.sendMessage(Component.text("=== Gearhaven: Cogworks — Credits & Attribution ===", NamedTextColor.GOLD));
+        sender.sendMessage(Component.text("• Inspired by: ", NamedTextColor.GRAY)
+                .append(Component.text("Create Mod", NamedTextColor.YELLOW))
+                .append(Component.text(" by ", NamedTextColor.GRAY))
+                .append(Component.text("simibubi & The Create Team", NamedTextColor.AQUA)));
+        sender.sendMessage(Component.text("• Create Mod Repository: ", NamedTextColor.GRAY)
+                .append(Component.text("https://github.com/Creators-of-Create/Create", NamedTextColor.WHITE)));
+        sender.sendMessage(Component.text("• License Notice: ", NamedTextColor.GRAY)
+                .append(Component.text("Create source code is MIT; all Cogworks textures, 3D JSON models, and PaperMC implementation are 100% original.", NamedTextColor.GREEN)));
+        sender.sendMessage(Component.text("• Registered Create-named items & blocks: ", NamedTextColor.GRAY)
+                .append(Component.text(items.totalRegisteredCount() + " items", NamedTextColor.GOLD)));
     }
 
     private void handleKit(CommandSender sender) {
@@ -103,7 +120,7 @@ public final class CogworksCommand implements CommandExecutor, TabCompleter {
                 new ItemStack(Material.LEVER, 4)
         );
         player.sendMessage(Component.text(
-                "Starter Kit Mechanical MVP diberikan! Uji rantai: Iron Ore -> Millstone -> Furnace -> Iron Ingot -> Depot + Mechanical Press -> Iron Sheet.",
+                "Starter Kit Mechanical MVP diberikan! Uji rantai: Iron Ore -> Millstone -> Crushed Raw Iron -> Furnace -> Iron Ingot -> Depot + Mechanical Press -> Iron Sheet.",
                 NamedTextColor.GREEN
         ));
     }
@@ -225,7 +242,7 @@ public final class CogworksCommand implements CommandExecutor, TabCompleter {
             @NotNull String[] args
     ) {
         if (args.length == 1) {
-            return filterPrefix(List.of("kit", "give", "pack", "debug", "bench"), args[0]);
+            return filterPrefix(List.of("kit", "give", "pack", "debug", "bench", "credits"), args[0]);
         }
         if (args.length == 2 && "give".equalsIgnoreCase(args[0])) {
             List<String> ids = new ArrayList<>(items.allIds());

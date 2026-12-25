@@ -2,6 +2,9 @@
   "recipes": [
     { "input": "minecraft:iron_ingot", "output": "cogworks:iron_sheet", "count": 1, "ticks": 20 },
     { "input": "minecraft:copper_ingot", "output": "cogworks:copper_sheet", "count": 1, "ticks": 20 },
-    { "input": "minecraft:gold_ingot", "output": "cogworks:gold_sheet", "count": 1, "ticks": 20 }
+    { "input": "minecraft:gold_ingot", "output": "cogworks:golden_sheet", "count": 1, "ticks": 20 },
+    { "input": "cogworks:brass_ingot", "output": "cogworks:brass_sheet", "count": 1, "ticks": 20 },
+    { "input": "cogworks:powdered_obsidian", "output": "cogworks:sturdy_sheet", "count": 1, "ticks": 35 },
+    { "input": "cogworks:pulp", "output": "cogworks:cardboard", "count": 1, "ticks": 20 }
   ]
 }

@@ -272,6 +272,38 @@ public final class KineticNetworkSolver {
             edges.add(new NeighborEdge(other, ratio));
         }
 
+        // 1b. Encased Chain Drive / Adjustable Chain Gearshift lateral chaining (perpendicular to axis)
+        if (node.type().isChainDrive()) {
+            for (Direction3D dir : Direction3D.values()) {
+                if (dir.axis() == node.axis()) continue;
+                KineticNode other = allNodes.get(node.pos().offset(dir));
+                if (other != null && other.type().isChainDrive()) {
+                    Rational chainRatio = Rational.ONE;
+                    if (node.type() == KineticBlockType.ADJUSTABLE_CHAIN_GEARSHIFT && node.isRedstonePowered()) {
+                        chainRatio = Rational.TWO;
+                    } else if (other.type() == KineticBlockType.ADJUSTABLE_CHAIN_GEARSHIFT && other.isRedstonePowered()) {
+                        chainRatio = Rational.of(1, 2);
+                    }
+                    edges.add(new NeighborEdge(other, chainRatio));
+                }
+            }
+        }
+
+        // 1c. Rotation Speed Controller drives Large Cogwheel directly above it with configurable multiplier
+        if (node.type() == KineticBlockType.ROTATION_SPEED_CONTROLLER) {
+            KineticNode above = allNodes.get(node.pos().offset(Direction3D.UP));
+            if (above != null && above.type() == KineticBlockType.LARGE_COGWHEEL) {
+                Rational ratio = node.configuredRpm().isZero() ? Rational.ONE : node.configuredRpm();
+                edges.add(new NeighborEdge(above, ratio));
+            }
+        } else if (node.type() == KineticBlockType.LARGE_COGWHEEL) {
+            KineticNode below = allNodes.get(node.pos().offset(Direction3D.DOWN));
+            if (below != null && below.type() == KineticBlockType.ROTATION_SPEED_CONTROLLER) {
+                Rational ratio = below.configuredRpm().isZero() ? Rational.ONE : Rational.ONE.div(below.configuredRpm());
+                edges.add(new NeighborEdge(below, ratio));
+            }
+        }
+
         // 2. Small Cog <-> Small Cog meshing (same axis, orthogonally adjacent perpendicular to axis)
         if (node.type().isSmallCogLike()) {
             for (Direction3D dir : Direction3D.values()) {

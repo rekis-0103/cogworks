@@ -18,7 +18,9 @@ public final class RecipeEngine {
 
     public enum Category {
         MILLING,
-        PRESSING
+        PRESSING,
+        CRUSHING,
+        MIXING
     }
 
     public record MachineRecipe(

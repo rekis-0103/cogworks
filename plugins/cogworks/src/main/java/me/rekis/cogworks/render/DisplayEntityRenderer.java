@@ -98,8 +98,8 @@ public final class DisplayEntityRenderer {
             return;
         }
 
-        // Update Depot preview item only if changed (dirty check)
-        if (node.type() == KineticBlockType.DEPOT) {
+        // Update Depot / Basin preview item only if changed (dirty check)
+        if (node.type() == KineticBlockType.DEPOT || node.type() == KineticBlockType.BASIN) {
             updateDepotPreview(world, node.pos(), handle, depotItem);
         }
     }
@@ -207,10 +207,16 @@ public final class DisplayEntityRenderer {
 
         Location center = new Location(world, node.pos().x() + 0.5, node.pos().y() + 0.5, node.pos().z() + 0.5);
 
-        if (node.type() == KineticBlockType.DEPOT) {
-            handle.housingDisplay = spawnDisplay(world, center, node.pos(), "depot",
+        if (node.type() == KineticBlockType.DEPOT || node.type() == KineticBlockType.BASIN) {
+            handle.housingDisplay = spawnDisplay(world, center, node.pos(), node.type().id(),
                     new Quaternionf(), new Vector3f(1.001f, 1.001f, 1.001f));
             updateDepotPreview(world, node.pos(), handle, depotItem);
+            return handle;
+        }
+
+        if (!node.type().isKinetic()) {
+            handle.housingDisplay = spawnDisplay(world, center, node.pos(), housingModelId(node),
+                    buildRotation(housingAxisFor(node), 0f), new Vector3f(1.001f, 1.001f, 1.001f));
             return handle;
         }
 
@@ -316,7 +322,16 @@ public final class DisplayEntityRenderer {
 
     private static boolean hasSeparateHousing(KineticBlockType type) {
         return switch (type) {
-            case GEARBOX, VERTICAL_GEARBOX, CLUTCH, GEARSHIFT, CREATIVE_MOTOR, MILLSTONE, MECHANICAL_PRESS -> true;
+            case GEARBOX, VERTICAL_GEARBOX, CLUTCH, GEARSHIFT,
+                 ENCASED_CHAIN_DRIVE, ADJUSTABLE_CHAIN_GEARSHIFT,
+                 ROTATION_SPEED_CONTROLLER, SPEEDOMETER, STRESSOMETER,
+                 CREATIVE_MOTOR, WINDMILL_BEARING, STEAM_ENGINE,
+                 MILLSTONE, MECHANICAL_PRESS, MECHANICAL_MIXER,
+                 ENCASED_FAN, MECHANICAL_DRILL, MECHANICAL_SAW,
+                 DEPLOYER, MECHANICAL_CRAFTER, MECHANICAL_ARM,
+                 BELT, WEIGHTED_EJECTOR, MECHANICAL_PUMP, FLUID_VALVE,
+                 HOSE_PULLEY, MECHANICAL_BEARING, MECHANICAL_PISTON,
+                 ROPE_PULLEY, ELEVATOR_PULLEY, GANTRY_CARRIAGE -> true;
             default -> false;
         };
     }
@@ -330,26 +345,30 @@ public final class DisplayEntityRenderer {
     private static String rotorModelId(KineticBlockType type) {
         return switch (type) {
             case MILLSTONE -> "millstone_rotor";
-            case GEARBOX, VERTICAL_GEARBOX -> "cogwheel";
+            case GEARBOX, VERTICAL_GEARBOX, ROTATION_SPEED_CONTROLLER, MECHANICAL_MIXER -> "cogwheel";
             default -> "shaft";
         };
     }
 
     private static Axis3D housingAxisFor(KineticNode node) {
-        if (node.type() == KineticBlockType.MILLSTONE
-                || node.type() == KineticBlockType.GEARBOX
-                || node.type() == KineticBlockType.MECHANICAL_PRESS) {
-            return Axis3D.Y;
-        }
-        return node.axis();
+        return switch (node.type()) {
+            case MILLSTONE, GEARBOX, MECHANICAL_PRESS, MECHANICAL_MIXER, BASIN, BLAZE_BURNER,
+                 DEPOT, CHUTE, SMART_CHUTE, ITEM_VAULT, FLUID_TANK, SPOUT, ITEM_DRAIN,
+                 TRAIN_TRACK, TRAIN_STATION, TRAIN_CONTROLS,
+                 ANDESITE_CASING, COPPER_CASING, BRASS_CASING, RAILWAY_CASING,
+                 INDUSTRIAL_IRON_BLOCK, WHITE_SAIL, LINEAR_CHASSIS, RADIAL_CHASSIS,
+                 CART_ASSEMBLER, STOCK_LINK, PACKAGE_FROGPORT -> Axis3D.Y;
+            default -> node.axis();
+        };
     }
 
     private static Vector3f rotorScaleFor(KineticBlockType type) {
         return switch (type) {
             case WATER_WHEEL -> new Vector3f(1.35f, 1.35f, 1.35f);
             case LARGE_WATER_WHEEL -> new Vector3f(2.15f, 2.15f, 2.15f);
+            case CRUSHING_WHEEL -> new Vector3f(1.65f, 1.0f, 1.65f);
             case LARGE_COGWHEEL -> new Vector3f(1.35f, 1.0f, 1.35f);
-            case GEARBOX, VERTICAL_GEARBOX -> new Vector3f(0.75f, 0.75f, 0.75f);
+            case GEARBOX, VERTICAL_GEARBOX, ROTATION_SPEED_CONTROLLER, MECHANICAL_MIXER -> new Vector3f(0.75f, 0.75f, 0.75f);
             default -> new Vector3f(1.0f, 1.0f, 1.0f);
         };
     }
@@ -373,7 +392,7 @@ public final class DisplayEntityRenderer {
     }
 
     private static boolean isPrimaryAlive(KineticBlockType type, RenderHandle handle) {
-        if (type == KineticBlockType.DEPOT) {
+        if (!type.isKinetic()) {
             return handle.housingDisplay != null && handle.housingDisplay.isValid();
         }
         return handle.rotorDisplay != null && handle.rotorDisplay.isValid();

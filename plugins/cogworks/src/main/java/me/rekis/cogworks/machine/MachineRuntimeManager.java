@@ -30,10 +30,15 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Waterlogged;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -56,6 +61,10 @@ public final class MachineRuntimeManager {
     private static final Rational[] CREATIVE_MOTOR_SPEEDS = {
             Rational.of(16), Rational.of(32), Rational.of(64), Rational.of(128), Rational.of(256),
             Rational.of(-32), Rational.of(-64), Rational.of(-128)
+    };
+    private static final Rational[] SPEED_CONTROLLER_RATIOS = {
+            Rational.ONE, Rational.TWO, Rational.of(4), Rational.of(8),
+            Rational.MINUS_ONE, Rational.MINUS_TWO, Rational.of(-4), Rational.HALF
     };
 
     private final Plugin plugin;
@@ -225,7 +234,10 @@ public final class MachineRuntimeManager {
 
     public KineticNode placeNode(World world, BlockPos pos, KineticBlockType type, Axis3D axis, UUID ownerUuid) {
         Map<BlockPos, KineticNode> nodes = worldNodes.computeIfAbsent(world.getUID(), ignored -> new HashMap<>());
-        if (type == KineticBlockType.GEARBOX || type == KineticBlockType.MILLSTONE || type == KineticBlockType.DEPOT) {
+        if (type == KineticBlockType.GEARBOX || type == KineticBlockType.MILLSTONE
+                || type == KineticBlockType.DEPOT || type == KineticBlockType.BASIN
+                || type == KineticBlockType.MECHANICAL_MIXER || type == KineticBlockType.BLAZE_BURNER
+                || type == KineticBlockType.TURNTABLE) {
             axis = Axis3D.Y;
         } else if (type == KineticBlockType.VERTICAL_GEARBOX && axis == Axis3D.Y) {
             axis = Axis3D.X;
@@ -298,7 +310,27 @@ public final class MachineRuntimeManager {
             return;
         }
 
-        if (node.type() == KineticBlockType.MILLSTONE || node.type() == KineticBlockType.GEARBOX || node.type() == KineticBlockType.DEPOT) {
+        if (node.type() == KineticBlockType.ROTATION_SPEED_CONTROLLER) {
+            Rational current = node.configuredRpm().isZero() ? Rational.ONE : node.configuredRpm();
+            Rational next = SPEED_CONTROLLER_RATIOS[0];
+            for (int i = 0; i < SPEED_CONTROLLER_RATIOS.length; i++) {
+                if (SPEED_CONTROLLER_RATIOS[i].equals(current)) {
+                    next = SPEED_CONTROLLER_RATIOS[(i + 1) % SPEED_CONTROLLER_RATIOS.length];
+                    break;
+                }
+            }
+            node.setConfiguredRpm(next);
+            solveIncremental(world, KineticNetworkSolver.affectedNeighborhood(node.pos()));
+            markDirty(world.getUID(), node.pos());
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.3f);
+            player.sendActionBar(Component.text("Rotation Speed Controller Ratio: " + next + "x", NamedTextColor.GOLD));
+            return;
+        }
+
+        if (node.type() == KineticBlockType.MILLSTONE || node.type() == KineticBlockType.GEARBOX
+                || node.type() == KineticBlockType.DEPOT || node.type() == KineticBlockType.BASIN
+                || node.type() == KineticBlockType.MECHANICAL_MIXER || node.type() == KineticBlockType.BLAZE_BURNER
+                || node.type() == KineticBlockType.TURNTABLE) {
             player.sendActionBar(Component.text(node.type().displayName() + " memiliki sumbu tetap (Y).", NamedTextColor.GRAY));
             return;
         }
@@ -408,7 +440,103 @@ public final class MachineRuntimeManager {
     }
 
     /**
-     * Master 1-tick simulation bucket (Hand Crank timers + Mechanical Press over Depot stamping).
+     * Interactive Crushing Wheel grinding via RecipeEngine.Category.CRUSHING.
+     */
+    public boolean tryCrushInCrushingWheel(Player player, World world, KineticNode node, ItemStack handItem) {
+        if (node.type() != KineticBlockType.CRUSHING_WHEEL || handItem == null || handItem.getType().isAir()) {
+            return false;
+        }
+        if (node.hasSpeedConflict() || node.isOverstressed() || node.speedRpm().isZero()) {
+            player.sendActionBar(Component.text("⚙ Crushing Wheel butuh tenaga kinetik aktif!", NamedTextColor.YELLOW));
+            return true;
+        }
+        String inputId = items.toCanonicalId(handItem);
+        Optional<RecipeEngine.MachineRecipe> opt = recipes.find(RecipeEngine.Category.CRUSHING, inputId);
+        if (opt.isEmpty()) return false;
+
+        RecipeEngine.MachineRecipe recipe = opt.get();
+        ItemStack output = items.fromCanonicalId(recipe.outputId(), recipe.outputCount());
+        if (output == null) return false;
+
+        handItem.setAmount(handItem.getAmount() - 1);
+        Location dropLoc = new Location(world, node.pos().x() + 0.5, node.pos().y() + 1.1, node.pos().z() + 0.5);
+        world.dropItem(dropLoc, output);
+        world.spawnParticle(Particle.CRIT, dropLoc, 10, 0.25, 0.15, 0.25, 0.05);
+        world.playSound(dropLoc, Sound.BLOCK_BASALT_BREAK, 0.8f, 1.1f);
+        player.sendActionBar(Component.text(
+                "⚙ Crushing Wheel (" + node.speedRpm().abs().toDisplayString() + " RPM) -> " + recipe.outputCount() + "x " + recipe.outputId(),
+                NamedTextColor.GREEN
+        ));
+        return true;
+    }
+
+    /**
+     * Interactive Mechanical Saw: converts any vanilla log into 6x matching planks when spinning.
+     */
+    public boolean trySawInMechanicalSaw(Player player, World world, KineticNode node, ItemStack handItem) {
+        if (node.type() != KineticBlockType.MECHANICAL_SAW || handItem == null || handItem.getType().isAir()) {
+            return false;
+        }
+        Material plank = logToPlanks(handItem.getType());
+        if (plank == null) return false;
+        if (node.hasSpeedConflict() || node.isOverstressed() || node.speedRpm().isZero()) {
+            player.sendActionBar(Component.text("⚙ Mechanical Saw butuh tenaga kinetik aktif!", NamedTextColor.YELLOW));
+            return true;
+        }
+        handItem.setAmount(handItem.getAmount() - 1);
+        Location dropLoc = new Location(world, node.pos().x() + 0.5, node.pos().y() + 1.1, node.pos().z() + 0.5);
+        world.dropItem(dropLoc, new ItemStack(plank, 6));
+        world.spawnParticle(Particle.CRIT, dropLoc, 8, 0.2, 0.1, 0.2, 0.03);
+        world.playSound(dropLoc, Sound.UI_STONECUTTER_TAKE_RESULT, 0.8f, 1.2f);
+        player.sendActionBar(Component.text("⚙ Mechanical Saw -> 6x " + plank.name(), NamedTextColor.GREEN));
+        return true;
+    }
+
+    public boolean tryFuelBlazeBurner(Player player, World world, KineticNode node, ItemStack handItem) {
+        if (node.type() != KineticBlockType.BLAZE_BURNER || handItem == null || handItem.getType().isAir()) {
+            return false;
+        }
+        String cid = items.getCustomItemId(handItem);
+        boolean isBlazeCake = CogworksItems.ID_BLAZE_CAKE.equals(cid);
+        boolean isCoal = handItem.getType() == Material.COAL || handItem.getType() == Material.CHARCOAL || handItem.getType() == Material.BLAZE_ROD;
+        if (!isBlazeCake && !isCoal) return false;
+
+        handItem.setAmount(handItem.getAmount() - 1);
+        node.setRedstonePowered(true);
+        markDirty(world.getUID(), node.pos());
+        Location loc = new Location(world, node.pos().x() + 0.5, node.pos().y() + 0.8, node.pos().z() + 0.5);
+        world.spawnParticle(isBlazeCake ? Particle.SOUL_FIRE_FLAME : Particle.FLAME, loc, 18, 0.25, 0.25, 0.25, 0.03);
+        world.playSound(loc, Sound.ITEM_FIRECHARGE_USE, 0.8f, isBlazeCake ? 1.4f : 1.0f);
+        player.sendActionBar(Component.text(
+                isBlazeCake ? "🔥 Blaze Burner SUPERHEATED!" : "🔥 Blaze Burner menyala (Heated)!",
+                isBlazeCake ? NamedTextColor.AQUA : NamedTextColor.GOLD
+        ));
+        return true;
+    }
+
+    public void showGaugeReadout(Player player, World world, KineticNode node) {
+        player.sendActionBar(formatGogglesHud(world, node));
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.6f);
+    }
+
+    private static Material logToPlanks(Material log) {
+        return switch (log) {
+            case OAK_LOG, STRIPPED_OAK_LOG, OAK_WOOD -> Material.OAK_PLANKS;
+            case SPRUCE_LOG, STRIPPED_SPRUCE_LOG, SPRUCE_WOOD -> Material.SPRUCE_PLANKS;
+            case BIRCH_LOG, STRIPPED_BIRCH_LOG, BIRCH_WOOD -> Material.BIRCH_PLANKS;
+            case JUNGLE_LOG, STRIPPED_JUNGLE_LOG, JUNGLE_WOOD -> Material.JUNGLE_PLANKS;
+            case ACACIA_LOG, STRIPPED_ACACIA_LOG, ACACIA_WOOD -> Material.ACACIA_PLANKS;
+            case DARK_OAK_LOG, STRIPPED_DARK_OAK_LOG, DARK_OAK_WOOD -> Material.DARK_OAK_PLANKS;
+            case MANGROVE_LOG, STRIPPED_MANGROVE_LOG, MANGROVE_WOOD -> Material.MANGROVE_PLANKS;
+            case CHERRY_LOG, STRIPPED_CHERRY_LOG, CHERRY_WOOD -> Material.CHERRY_PLANKS;
+            case CRIMSON_STEM, STRIPPED_CRIMSON_STEM -> Material.CRIMSON_PLANKS;
+            case WARPED_STEM, STRIPPED_WARPED_STEM -> Material.WARPED_PLANKS;
+            default -> null;
+        };
+    }
+
+    /**
+     * Master 1-tick simulation bucket (Hand Crank timers, Mechanical Press/Mixer, Belt/Fan/Turntable).
      */
     public void tickMachineSimulation() {
         currentTick++;
@@ -434,60 +562,136 @@ public final class MachineRuntimeManager {
                 }
             }
 
-            // 2. Mechanical Press processing items on Depot below (Y-1 or Y-2)
+            // 2. Active machine simulation (Mechanical Press, Mechanical Mixer, Belt, Fan, Turntable, Ejector)
             Map<BlockPos, KineticNode> nodes = worldNodes.get(world.getUID());
             Map<BlockPos, ItemStack> depots = depotItems.get(world.getUID());
             if (nodes == null || nodes.isEmpty()) continue;
 
             for (KineticNode node : nodes.values()) {
-                if (node.type() != KineticBlockType.MECHANICAL_PRESS) continue;
-                node.tickPressAnimation();
-
-                if (node.status() != NetworkStatus.OK || node.speedRpm().isZero() || depots == null) {
-                    node.setProcessTicks(0);
-                    continue;
-                }
-
-                KineticNode depot = findDepotBelow(nodes, node.pos());
-                if (depot == null) {
-                    node.setProcessTicks(0);
-                    continue;
-                }
-
-                ItemStack inputStack = depots.get(depot.pos());
-                if (inputStack == null || inputStack.getType().isAir()) {
-                    node.setProcessTicks(0);
-                    continue;
-                }
-
-                String inputId = items.toCanonicalId(inputStack);
-                Optional<RecipeEngine.MachineRecipe> opt = recipes.find(RecipeEngine.Category.PRESSING, inputId);
-                if (opt.isEmpty()) {
-                    node.setProcessTicks(0);
-                    continue;
-                }
-
-                // Faster RPM speeds up press cadence proportionally
-                int rpmStep = Math.max(1, (int) Math.ceil(node.speedRpm().abs().toDouble() / 16.0));
-                int nextProgress = node.processTicks() + rpmStep;
-                RecipeEngine.MachineRecipe recipe = opt.get();
-
-                if (nextProgress >= recipe.baseProcessingTicks()) {
-                    node.setProcessTicks(0);
-                    node.triggerPressSlam(6);
-                    executePressStamp(world, depot, inputStack, recipe);
-                } else {
-                    node.setProcessTicks(nextProgress);
+                if (node.type() == KineticBlockType.MECHANICAL_PRESS) {
+                    node.tickPressAnimation();
+                    if (node.status() != NetworkStatus.OK || node.speedRpm().isZero() || depots == null) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    KineticNode depot = findPlatformBelow(nodes, node.pos(), KineticBlockType.DEPOT);
+                    if (depot == null) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    ItemStack inputStack = depots.get(depot.pos());
+                    if (inputStack == null || inputStack.getType().isAir()) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    String inputId = items.toCanonicalId(inputStack);
+                    Optional<RecipeEngine.MachineRecipe> opt = recipes.find(RecipeEngine.Category.PRESSING, inputId);
+                    if (opt.isEmpty()) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    int rpmStep = Math.max(1, (int) Math.ceil(node.speedRpm().abs().toDouble() / 16.0));
+                    int nextProgress = node.processTicks() + rpmStep;
+                    RecipeEngine.MachineRecipe recipe = opt.get();
+                    if (nextProgress >= recipe.baseProcessingTicks()) {
+                        node.setProcessTicks(0);
+                        node.triggerPressSlam(6);
+                        executePressStamp(world, depot, inputStack, recipe);
+                    } else {
+                        node.setProcessTicks(nextProgress);
+                    }
+                } else if (node.type() == KineticBlockType.MECHANICAL_MIXER) {
+                    if (node.status() != NetworkStatus.OK || node.speedRpm().abs().toDouble() < 32.0 || depots == null) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    KineticNode basin = findPlatformBelow(nodes, node.pos(), KineticBlockType.BASIN);
+                    if (basin == null) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    ItemStack inputStack = depots.get(basin.pos());
+                    if (inputStack == null || inputStack.getType().isAir()) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    Optional<RecipeEngine.MachineRecipe> opt = recipes.find(RecipeEngine.Category.MIXING, items.toCanonicalId(inputStack));
+                    if (opt.isEmpty()) {
+                        node.setProcessTicks(0);
+                        continue;
+                    }
+                    int rpmStep = Math.max(1, (int) Math.ceil(node.speedRpm().abs().toDouble() / 32.0));
+                    int nextProgress = node.processTicks() + rpmStep;
+                    RecipeEngine.MachineRecipe recipe = opt.get();
+                    if (nextProgress >= recipe.baseProcessingTicks()) {
+                        node.setProcessTicks(0);
+                        executePressStamp(world, basin, inputStack, recipe);
+                    } else {
+                        node.setProcessTicks(nextProgress);
+                    }
+                } else if ((currentTick % 4 == 0) && node.status() == NetworkStatus.OK && !node.speedRpm().isZero()) {
+                    if (node.type() == KineticBlockType.BELT) {
+                        tickBeltTransport(world, node);
+                    } else if (node.type() == KineticBlockType.ENCASED_FAN) {
+                        tickEncasedFanAirflow(world, node);
+                    } else if (node.type() == KineticBlockType.WEIGHTED_EJECTOR) {
+                        tickWeightedEjector(world, node);
+                    }
                 }
             }
         }
     }
 
-    private KineticNode findDepotBelow(Map<BlockPos, KineticNode> nodes, BlockPos pressPos) {
-        KineticNode twoBelow = nodes.get(pressPos.offset(0, -2, 0));
-        if (twoBelow != null && twoBelow.type() == KineticBlockType.DEPOT) return twoBelow;
-        KineticNode oneBelow = nodes.get(pressPos.offset(0, -1, 0));
-        if (oneBelow != null && oneBelow.type() == KineticBlockType.DEPOT) return oneBelow;
+    private void tickBeltTransport(World world, KineticNode belt) {
+        Location center = new Location(world, belt.pos().x() + 0.5, belt.pos().y() + 1.05, belt.pos().z() + 0.5);
+        double speed = Math.min(0.28, Math.max(0.05, belt.speedRpm().abs().toDouble() / 160.0));
+        double sign = belt.speedRpm().signum() >= 0 ? 1.0 : -1.0;
+        Vector vel = (belt.axis() == Axis3D.X) ? new Vector(0, 0, sign * speed) : new Vector(sign * speed, 0, 0);
+        for (Entity entity : world.getNearbyEntities(center, 0.55, 0.45, 0.55)) {
+            if (entity instanceof Item) {
+                entity.setVelocity(vel);
+            }
+        }
+    }
+
+    private void tickEncasedFanAirflow(World world, KineticNode fan) {
+        double sign = fan.speedRpm().signum() >= 0 ? 1.0 : -1.0;
+        double power = Math.min(0.45, Math.max(0.10, fan.speedRpm().abs().toDouble() / 128.0));
+        Vector push = switch (fan.axis()) {
+            case X -> new Vector(sign * power, 0.02, 0);
+            case Y -> new Vector(0, sign * power, 0);
+            case Z -> new Vector(0, 0.02, sign * power);
+        };
+        Location zone = new Location(
+                world,
+                fan.pos().x() + 0.5 + push.getX() * 4.0,
+                fan.pos().y() + 0.5 + push.getY() * 4.0,
+                fan.pos().z() + 0.5 + push.getZ() * 4.0
+        );
+        for (Entity entity : world.getNearbyEntities(zone, 1.2, 1.2, 1.2)) {
+            if (entity instanceof Item) {
+                entity.setVelocity(entity.getVelocity().multiply(0.5).add(push));
+            }
+        }
+    }
+
+    private void tickWeightedEjector(World world, KineticNode ejector) {
+        Location top = new Location(world, ejector.pos().x() + 0.5, ejector.pos().y() + 1.0, ejector.pos().z() + 0.5);
+        double sign = ejector.speedRpm().signum() >= 0 ? 1.0 : -1.0;
+        Vector launch = (ejector.axis() == Axis3D.X) ? new Vector(0, 0.72, sign * 0.65) : new Vector(sign * 0.65, 0.72, 0);
+        for (Entity entity : world.getNearbyEntities(top, 0.5, 0.4, 0.5)) {
+            if (entity instanceof Item || entity instanceof Player) {
+                entity.setVelocity(launch);
+                world.playSound(top, Sound.BLOCK_PISTON_EXTEND, 0.5f, 1.4f);
+            }
+        }
+    }
+
+    private KineticNode findPlatformBelow(Map<BlockPos, KineticNode> nodes, BlockPos machinePos, KineticBlockType targetType) {
+        KineticNode twoBelow = nodes.get(machinePos.offset(0, -2, 0));
+        if (twoBelow != null && twoBelow.type() == targetType) return twoBelow;
+        KineticNode oneBelow = nodes.get(machinePos.offset(0, -1, 0));
+        if (oneBelow != null && oneBelow.type() == targetType) return oneBelow;
         return null;
     }
 
@@ -558,7 +762,9 @@ public final class MachineRuntimeManager {
                 for (int dz = -1; dz <= 1; dz++) {
                     KineticNode node = nodes.get(base.offset(dx, dy, dz));
                     if (node == null) continue;
-                    if (node.type() != KineticBlockType.CLUTCH && node.type() != KineticBlockType.GEARSHIFT) continue;
+                    if (node.type() != KineticBlockType.CLUTCH
+                            && node.type() != KineticBlockType.GEARSHIFT
+                            && node.type() != KineticBlockType.ADJUSTABLE_CHAIN_GEARSHIFT) continue;
 
                     // Redstone debounce guardrail against 20 Hz clocks
                     if (currentTick - node.lastRedstoneToggleTick() < redstoneDebounceTicks) continue;
@@ -581,6 +787,11 @@ public final class MachineRuntimeManager {
 
     public void tickGogglesHud() {
         for (Player player : Bukkit.getOnlinePlayers()) {
+            // Copper Backtank passive underwater air supply
+            if (items.isBacktank(player.getInventory().getChestplate()) && player.isInWater()) {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING, 40, 0, true, false, false));
+            }
+
             boolean wearingGoggles = items.isGoggles(player.getInventory().getHelmet());
             boolean holdingWrench = items.isWrench(player.getInventory().getItemInMainHand());
             if (!wearingGoggles && !holdingWrench) continue;
@@ -597,10 +808,10 @@ public final class MachineRuntimeManager {
 
     private Component formatGogglesHud(World world, KineticNode node) {
         String name = node.type().displayName();
-        if (node.type() == KineticBlockType.DEPOT) {
+        if (node.type() == KineticBlockType.DEPOT || node.type() == KineticBlockType.BASIN) {
             ItemStack held = depotItems.getOrDefault(world.getUID(), Collections.emptyMap()).get(node.pos());
             String content = (held == null || held.getType().isAir()) ? "Kosong" : (held.getAmount() + "x " + items.toCanonicalId(held));
-            return Component.text("⚙ Depot | Isi: " + content, NamedTextColor.GRAY);
+            return Component.text("⚙ " + name + " | Isi: " + content, NamedTextColor.GRAY);
         }
         if (node.hasSpeedConflict()) {
             String reason = node.conflictReason() != null ? node.conflictReason() : "Periksa rasio/arah gir";
@@ -707,7 +918,59 @@ public final class MachineRuntimeManager {
                 node.setConfiguredRpm(targetRpm);
                 changed = true;
             }
-        } else if (node.type() == KineticBlockType.CLUTCH || node.type() == KineticBlockType.GEARSHIFT) {
+        } else if (node.type() == KineticBlockType.WINDMILL_BEARING) {
+            Map<BlockPos, KineticNode> nodes = worldNodes.getOrDefault(world.getUID(), Collections.emptyMap());
+            int sailCount = 0;
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        KineticNode n = nodes.get(node.pos().offset(dx, dy, dz));
+                        if (n != null && n.type() == KineticBlockType.WHITE_SAIL) sailCount++;
+                    }
+                }
+            }
+            boolean active = sailCount > 0;
+            Rational targetRpm = sailCount >= 8 ? Rational.of(16) : Rational.of(8);
+            if (active != node.isGeneratorActive()) {
+                node.setGeneratorActive(active);
+                changed = true;
+            }
+            if (active && !targetRpm.equals(node.configuredRpm())) {
+                node.setConfiguredRpm(targetRpm);
+                changed = true;
+            }
+        } else if (node.type() == KineticBlockType.STEAM_ENGINE) {
+            Map<BlockPos, KineticNode> nodes = worldNodes.getOrDefault(world.getUID(), Collections.emptyMap());
+            boolean hasTank = false;
+            boolean hasBurner = false;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        KineticNode n = nodes.get(node.pos().offset(dx, dy, dz));
+                        if (n != null && n.type() == KineticBlockType.FLUID_TANK) {
+                            hasTank = true;
+                            KineticNode underTank = nodes.get(n.pos().offset(0, -1, 0));
+                            if (underTank != null && underTank.type() == KineticBlockType.BLAZE_BURNER) {
+                                hasBurner = true;
+                            }
+                        }
+                    }
+                }
+            }
+            boolean active = hasTank;
+            Rational targetRpm = hasBurner ? Rational.of(64) : Rational.of(32);
+            if (active != node.isGeneratorActive()) {
+                node.setGeneratorActive(active);
+                changed = true;
+            }
+            if (active && !targetRpm.equals(node.configuredRpm())) {
+                node.setConfiguredRpm(targetRpm);
+                changed = true;
+            }
+        } else if (node.type() == KineticBlockType.CLUTCH
+                || node.type() == KineticBlockType.GEARSHIFT
+                || node.type() == KineticBlockType.ADJUSTABLE_CHAIN_GEARSHIFT) {
             Block block = world.getBlockAt(node.pos().x(), node.pos().y(), node.pos().z());
             boolean powered = isRedstonePowered(block);
             if (powered != node.isRedstonePowered()) {

@@ -80,13 +80,19 @@ public final class CogworksPlugin extends JavaPlugin {
         );
 
         getLogger().info("Cogworks v" + getPluginMeta().getVersion() + " enabled on Gearhaven! "
-                + "(Milling: " + recipeEngine.count(RecipeEngine.Category.MILLING)
-                + ", Pressing: " + recipeEngine.count(RecipeEngine.Category.PRESSING) + " recipes)");
+                + "(" + items.totalRegisteredCount() + " Create-named items/blocks | "
+                + "Milling: " + recipeEngine.count(RecipeEngine.Category.MILLING)
+                + ", Crushing: " + recipeEngine.count(RecipeEngine.Category.CRUSHING)
+                + ", Pressing: " + recipeEngine.count(RecipeEngine.Category.PRESSING)
+                + ", Mixing: " + recipeEngine.count(RecipeEngine.Category.MIXING) + " recipes)");
+        getLogger().info("Inspired by Create Mod by simibubi & The Create Team (MIT source reference; 100% original Cogworks assets).");
     }
 
     private void loadBundledRecipes() {
         loadRecipeResource(RecipeEngine.Category.MILLING, "recipes/milling.json");
         loadRecipeResource(RecipeEngine.Category.PRESSING, "recipes/pressing.json");
+        loadRecipeResource(RecipeEngine.Category.CRUSHING, "recipes/crushing.json");
+        loadRecipeResource(RecipeEngine.Category.MIXING, "recipes/mixing.json");
     }
 
     private void loadRecipeResource(RecipeEngine.Category category, String resourcePath) {

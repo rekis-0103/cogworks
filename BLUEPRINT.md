@@ -43,8 +43,9 @@ Menghadirkan pengalaman *mechanical engineering* dan *industrial automation* yan
 7. **Railway & Transportation** — Distribusi kargo antar zona/pabrik (direncanakan bertahap hingga fase eksperimental).
 8. **Factory Building & Expansion** — Evolusi dari bengkel manual kecil menjadi korporasi industri yang membangun megaproject server.
 
-### Fondasi Teknologi & Lisensi
+### Fondasi Teknologi, Kredit & Lisensi
 * **Stack Utama**: Paper API, Java 25, Gradle (Kotlin DSL), Vanilla Resource Pack (`item_model` modern), SQLite/PostgreSQL.
+* **Kredit & Atribusi Resmi**: Proyek ini terinspirasi dari **Create Mod** karya **simibubi & The Create Team** (`https://github.com/Creators-of-Create/Create`). Seluruh penamaan item & blok utama diselaraskan persis dengan katalog Create Mod (dan dapat dilihat in-game melalui `/cogworks credits`).
 * **Catatan Hukum & Lisensi**: Source code Create Mod resmi berlisensi **MIT**, sedangkan seluruh **aset visual dan audio (tekstur, model 3D, suara)** berstatus **All Rights Reserved**. Seluruh tekstur, model JSON, ikon, dan audio Cogworks dibuat **100% orisinal** dengan estetika *clockwork / steampunk industrial* agar legal dan aman didistribusikan.
 
 ---
